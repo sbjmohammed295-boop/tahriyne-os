@@ -1,0 +1,38 @@
+#!/bin/sh
+# Tahriyne OS — Waydroid (Android apps).
+#
+# Source: https://repo.waydro.id/ , the archive the Waydroid project itself
+# documents. It is NOT a Debian archive: it is a third-party repository run by
+# the Waydroid maintainers, signed by a single key. The fingerprint is pinned
+# here and the build stops if it does not match.
+set -e
+
+KEY_FPR="7CE0331F71E0A238BB1002D70E406D181DCEE19C"
+KEYRING=/usr/share/keyrings/waydroid.gpg
+SUITE=bookworm
+
+apt-get install -y --no-install-recommends gnupg ca-certificates curl
+
+echo "I: fetching Waydroid archive key"
+curl -fsSL --retry 3 -o /tmp/waydroid.gpg https://repo.waydro.id/waydroid.gpg
+
+fpr=$(gpg --show-keys --with-colons /tmp/waydroid.gpg 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')
+if [ "$fpr" != "$KEY_FPR" ]; then
+    echo "E: Waydroid key fingerprint is '$fpr', expected '$KEY_FPR' — refusing to continue" >&2
+    exit 1
+fi
+
+gpg --dearmor < /tmp/waydroid.gpg > "$KEYRING"
+chmod 0644 "$KEYRING"
+echo "deb [signed-by=$KEYRING] https://repo.waydro.id/ $SUITE main" \
+    > /etc/apt/sources.list.d/waydroid.list
+
+apt-get update
+apt-get install -y --no-install-recommends waydroid waydroid-sensors
+
+# binder_linux is a module of the Debian kernel (CONFIG_ANDROID_BINDER_IPC=m).
+echo binder_linux > /etc/modules-load.d/waydroid.conf
+systemctl enable waydroid-container.service >/dev/null 2>&1 || true
+
+rm -f /tmp/waydroid.gpg
+exit 0

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Start the Waydroid session and open the full Android UI.
+set -u
+if [ ! -f /var/lib/waydroid/images/system.img ]; then
+    xfce4-terminal --title="Waydroid" --command="sudo tahriyne-waydroid-init" \
+        --hold 2>/dev/null || sudo tahriyne-waydroid-init
+    exit 0
+fi
+if ! pgrep -f 'waydroid session' >/dev/null 2>&1; then
+    nohup waydroid session start >/dev/null 2>&1 &
+    sleep 3
+fi
+waydroid show-full-ui >/dev/null 2>&1 &
+exit 0

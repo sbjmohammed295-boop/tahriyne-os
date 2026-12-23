@@ -1,0 +1,18 @@
+# Tahriyne Dark — xfwm4 window decoration
+active_text_color=#efe9f7
+inactive_text_color=#8b84a0
+title_alignment=center
+full_width_title=true
+button_offset=0
+button_spacing=0
+maximized_offset=0
+show_app_icon=false
+title_shadow_active=false
+title_shadow_inactive=false
+title_vertical_offset_active=2
+title_vertical_offset_inactive=2
+title_horizontal_offset=0
+shadow_delta_height=0
+shadow_delta_width=0
+shadow_delta_x=0
+shadow_delta_y=4

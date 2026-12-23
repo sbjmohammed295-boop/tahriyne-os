@@ -1,0 +1,32 @@
+#!/bin/bash
+# Tahriyne OS — first login, per user, runs once.
+# The shipped xfce4-desktop.xml can only guess monitor names, so the
+# wallpaper is re-applied here to whatever the machine actually reports.
+set -u
+
+MARK="${XDG_CONFIG_HOME:-$HOME/.config}/tahriyne/.first-login-done"
+WALL=/usr/share/backgrounds/tahriyne/wallpaper.png
+
+if [ -e "$MARK" ]; then
+    exit 0
+fi
+
+mkdir -p "$(dirname "$MARK")"
+
+if command -v xfconf-query >/dev/null 2>&1 && [ -e "$WALL" ]; then
+    # every backdrop property that points at an image, on every monitor
+    xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'last-image$' | while read -r prop; do
+        xfconf-query -c xfce4-desktop -p "$prop" -s "$WALL" 2>/dev/null || true
+    done
+    xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'image-style$' | while read -r prop; do
+        xfconf-query -c xfce4-desktop -p "$prop" -s 5 2>/dev/null || true
+    done
+fi
+
+# make sure the dock is up even if the autostart entry was skipped
+if command -v plank >/dev/null 2>&1 && ! pgrep -x plank >/dev/null 2>&1; then
+    ( plank >/dev/null 2>&1 & )
+fi
+
+touch "$MARK"
+exit 0

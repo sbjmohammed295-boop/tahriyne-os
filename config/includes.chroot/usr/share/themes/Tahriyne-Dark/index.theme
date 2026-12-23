@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Tahriyne Dark
+Comment=Tahriyne OS dark theme: deep violet, soft purple accents
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Tahriyne-Dark
+MetacityTheme=Tahriyne-Dark
+IconTheme=Tahriyne
+CursorTheme=Adwaita
+ButtonLayout=close,minimize,maximize:

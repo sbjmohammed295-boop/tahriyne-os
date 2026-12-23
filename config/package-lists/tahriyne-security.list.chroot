@@ -1,0 +1,5 @@
+# Tahriyne OS — security defaults
+ufw
+unattended-upgrades
+apt-listchanges
+needrestart

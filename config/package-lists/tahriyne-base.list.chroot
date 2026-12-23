@@ -1,0 +1,7 @@
+# Tahriyne OS — base
+locales
+console-setup
+keyboard-configuration
+tzdata
+plymouth
+plymouth-themes

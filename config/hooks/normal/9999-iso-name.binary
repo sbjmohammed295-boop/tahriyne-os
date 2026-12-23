@@ -1,0 +1,16 @@
+#!/bin/sh
+# Tahriyne OS — give the ISO its final name next to the build output.
+set -e
+
+cd binary
+
+for f in *.hybrid.iso *.iso; do
+    [ -e "$f" ] || continue
+    case "$f" in
+        tahriyne-os-*) continue ;;
+    esac
+    mv "$f" "tahriyne-os-1.0-atlas-amd64.iso"
+    break
+done
+
+exit 0

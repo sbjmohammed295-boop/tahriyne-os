@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tahriyne first login
+Comment=Applies the wallpaper to real monitors and finishes setup
+Exec=/usr/local/bin/tahriyne-first-login
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=1

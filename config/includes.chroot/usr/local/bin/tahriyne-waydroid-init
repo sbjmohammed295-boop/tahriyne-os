@@ -1,0 +1,33 @@
+#!/bin/bash
+# Tahriyne OS — initialise Waydroid (one time).
+# Downloads the Android system image (~1 GB). Needs internet.
+set -u
+
+if [ "$(id -u)" -ne 0 ]; then
+    if command -v pkexec >/dev/null 2>&1; then
+        exec pkexec /usr/local/bin/tahriyne-waydroid-init "$@"
+    fi
+    echo "Run this as root: sudo tahriyne-waydroid-init"
+    exit 1
+fi
+
+echo "== Waydroid on Tahriyne OS =="
+if ! lsmod 2>/dev/null | grep -q '^binder_linux'; then
+    modprobe binder_linux 2>/dev/null || echo "note: binder_linux module not loaded yet (reboot may be needed)"
+fi
+
+if [ -f /var/lib/waydroid/images/system.img ]; then
+    echo "Android image already present, nothing to download."
+else
+    echo "Downloading the Android image. This is about 1 GB and can take a while."
+    if ! waydroid init -s GAPPS; then
+        echo
+        echo "Waydroid init failed. Usual causes: no network, or a mirror hiccup."
+        echo "Re-run this command to try again."
+        exit 1
+    fi
+fi
+
+systemctl enable --now waydroid-container 2>/dev/null || true
+echo
+echo "Done. Start Waydroid from the dock, or run: waydroid session start"

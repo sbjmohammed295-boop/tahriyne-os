@@ -1,0 +1,12 @@
+# build output
+dist/
+packaging/stage/
+*.iso
+*.iso.part*
+binary/
+binary.*
+chroot/
+chroot.*
+cache/
+config/binary config/chroot config/common config/bootstrap config/source config/*.list.binary
+live-build.log

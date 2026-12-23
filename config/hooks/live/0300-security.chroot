@@ -1,0 +1,42 @@
+#!/bin/sh
+# Tahriyne OS — security defaults.
+set -e
+
+# --- firewall: nothing inbound, everything outbound
+ufw --force default deny incoming
+ufw --force default allow outgoing
+ufw --force enable
+
+# --- unattended security upgrades only (not full upgrades)
+cat > /etc/apt/apt.conf.d/51tahriyne-periodic <<'CONF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+CONF
+
+cat > /etc/apt/apt.conf.d/52tahriyne-origins <<'CONF'
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename},label=Debian-Security";
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+};
+Unattended-Upgrade::Package-Blacklist {
+};
+Unattended-Upgrade::AutoFixInterruptedDpkg "true";
+Unattended-Upgrade::MinimalSteps "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "false";
+CONF
+
+systemctl enable unattended-upgrades.service >/dev/null 2>&1 || true
+systemctl enable apt-daily.timer >/dev/null 2>&1 || true
+systemctl enable apt-daily-upgrade.timer >/dev/null 2>&1 || true
+
+# --- mandatory access control
+if [ -d /etc/apparmor.d ]; then
+    systemctl enable apparmor.service >/dev/null 2>&1 || true
+fi
+
+# --- no remote shell service is installed; make that explicit in the docs
+#     (openssh-server is deliberately absent from the package lists)
+
+exit 0

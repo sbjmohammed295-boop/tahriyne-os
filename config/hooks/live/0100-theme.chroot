@@ -1,0 +1,25 @@
+#!/bin/sh
+# Tahriyne OS — finish the theme install.
+set -e
+
+if [ -d /usr/share/icons/Tahriyne ]; then
+    gtk-update-icon-cache -f -t /usr/share/icons/Tahriyne 2>/dev/null || true
+fi
+fc-cache -f 2>/dev/null || true
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+fi
+
+# Plank needs its launchers to point at desktop files that exist.
+for f in /etc/skel/.config/plank/dock1/launchers/*.dockitem; do
+    [ -e "$f" ] || continue
+    target=$(sed -n 's/^Launcher=file:\/\///p' "$f")
+    if [ -n "$target" ] && [ ! -e "/$target" ]; then
+        echo "warning: plank launcher $f points at missing /$target" >&2
+    fi
+done
+
+# Session default: XFCE.
+update-alternatives --set x-session-manager /usr/bin/xfce4-session >/dev/null 2>&1 || true
+
+exit 0

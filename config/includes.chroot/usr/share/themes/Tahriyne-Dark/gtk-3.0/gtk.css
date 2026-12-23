@@ -1,0 +1,526 @@
+/* ==========================================================================
+   Tahriyne Dark — GTK 3 theme
+   Built on Adwaita (LGPL-3), then recoloured. Only overrides live here.
+   Palette: bg #161220 · surface #221c2d · text #efe9f7 · accent #a78bfa
+   ========================================================================== */
+
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color theme_bg_color #161220;
+@define-color theme_base_color #1a1526;
+@define-color theme_fg_color #efe9f7;
+@define-color theme_text_color #efe9f7;
+@define-color theme_selected_bg_color #7c3aed;
+@define-color theme_selected_fg_color #ffffff;
+@define-color theme_unfocused_bg_color #131020;
+@define-color theme_unfocused_fg_color #a69eb8;
+@define-color theme_unfocused_base_color #1a1526;
+@define-color theme_unfocused_text_color #efe9f7;
+@define-color insensitive_bg_color #1a1526;
+@define-color insensitive_fg_color #6b6480;
+@define-color borders rgba(255, 255, 255, 0.09);
+@define-color unfocused_borders rgba(255, 255, 255, 0.06);
+@define-color content_view_bg #1a1526;
+@define-color text_view_bg #1a1526;
+@define-color wm_bg #1b1622;
+@define-color wm_bg_unfocused #171320;
+@define-color wm_title #efe9f7;
+@define-color wm_title_unfocused #8b84a0;
+@define-color wm_border rgba(255, 255, 255, 0.10);
+@define-color wm_button_hover rgba(255, 255, 255, 0.10);
+@define-color tahriyne_accent #a78bfa;
+@define-color tahriyne_accent_dark #7c3aed;
+@define-color tahriyne_accent_soft rgba(167, 139, 250, 0.16);
+@define-color tahriyne_line rgba(255, 255, 255, 0.09);
+@define-color tahriyne_line_strong rgba(255, 255, 255, 0.14);
+
+/* ---------- windows ---------- */
+window,
+.background {
+  background-color: #161220;
+  color: #efe9f7;
+}
+
+/* Server-side decorated windows: square body, rounded headerbar top. */
+window.csd {
+  border-radius: 12px;
+  box-shadow: 0 18px 48px 0 rgba(0, 0, 0, 0.55), 0 2px 8px 0 rgba(0, 0, 0, 0.4);
+}
+
+headerbar,
+.titlebar {
+  min-height: 44px;
+  padding: 0 8px;
+  background-image: linear-gradient(to bottom, #1e1829, #191423);
+  background-color: #1b1622;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #efe9f7;
+}
+
+headerbar:backdrop,
+.titlebar:backdrop {
+  background-image: none;
+  background-color: #171320;
+  color: #8b84a0;
+}
+
+headerbar .title,
+.titlebar .title {
+  font-weight: 600;
+  font-size: 10.5pt;
+}
+
+headerbar .subtitle {
+  color: #8b84a0;
+  font-size: 9pt;
+}
+
+/* ---------- buttons ---------- */
+button {
+  min-height: 28px;
+  padding: 2px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-image: linear-gradient(to bottom, #251f31, #1e1929);
+  color: #efe9f7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: background-image 120ms ease, border-color 120ms ease;
+}
+
+button:hover {
+  background-image: linear-gradient(to bottom, #2c2539, #241e30);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+button:active,
+button:checked {
+  background-image: linear-gradient(to bottom, #7c3aed, #6d2ee0);
+  border-color: #8b5cf6;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+button:disabled {
+  background-image: none;
+  background-color: #1a1526;
+  color: #6b6480;
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+button.flat,
+button.flat:hover {
+  background-image: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+button.flat:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+button.suggested-action {
+  background-image: linear-gradient(to bottom, #a78bfa, #7c3aed);
+  border-color: #8b5cf6;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+button.destructive-action {
+  background-image: linear-gradient(to bottom, #e0574f, #c93a32);
+  border-color: #e0574f;
+  color: #ffffff;
+}
+
+headerbar button.titlebutton {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  margin: 0 2px;
+  border-radius: 11px;
+  border: none;
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.09);
+  box-shadow: none;
+}
+
+headerbar button.titlebutton:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+headerbar button.titlebutton.close {
+  background-color: #ff5f57;
+}
+
+headerbar button.titlebutton.minimize {
+  background-color: #febc2e;
+}
+
+headerbar button.titlebutton.maximize {
+  background-color: #28c840;
+}
+
+/* ---------- entries ---------- */
+entry,
+spinbutton,
+combobox button,
+searchentry {
+  min-height: 30px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #1a1526;
+  background-image: none;
+  color: #efe9f7;
+  box-shadow: none;
+  caret-color: #a78bfa;
+}
+
+entry:focus,
+spinbutton:focus,
+searchentry:focus {
+  border-color: rgba(167, 139, 250, 0.65);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22);
+}
+
+entry:disabled,
+spinbutton:disabled {
+  color: #6b6480;
+  background-color: #171320;
+}
+
+entry selection,
+label selection,
+textview text selection {
+  background-color: rgba(124, 58, 237, 0.75);
+  color: #ffffff;
+}
+
+/* ---------- lists, trees, sidebars ---------- */
+list,
+listview,
+treeview.view,
+iconview {
+  background-color: #161220;
+  color: #efe9f7;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+list row,
+treeview.view {
+  border-radius: 8px;
+}
+
+list row:hover,
+treeview.view:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+list row:selected,
+treeview.view:selected,
+iconview:selected {
+  background-color: rgba(167, 139, 250, 0.20);
+  color: #ffffff;
+  border-radius: 8px;
+}
+
+list row:selected:hover,
+treeview.view:selected:hover {
+  background-color: rgba(167, 139, 250, 0.28);
+}
+
+treeview.view header button {
+  background-image: none;
+  background-color: #1a1526;
+  border-radius: 0;
+  border-width: 0 1px 1px 0;
+  border-color: rgba(255, 255, 255, 0.07);
+  color: #a69eb8;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.sidebar,
+placessidebar,
+stacksidebar {
+  background-color: #131020;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+placessidebar row,
+stacksidebar row {
+  min-height: 30px;
+  border-radius: 8px;
+  margin: 1px 6px;
+  padding: 0 8px;
+}
+
+placessidebar row:selected,
+stacksidebar row:selected {
+  background-color: rgba(167, 139, 250, 0.16);
+  color: #efe9f7;
+  font-weight: 500;
+}
+
+/* ---------- menus ---------- */
+menu,
+.menu,
+popover,
+popover.background,
+context-menu {
+  background-color: #1d1830;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 10px;
+  padding: 6px;
+  color: #efe9f7;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+menuitem,
+modelbutton {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: #efe9f7;
+}
+
+menuitem:hover,
+modelbutton:hover {
+  background-color: rgba(167, 139, 250, 0.18);
+  color: #ffffff;
+}
+
+menuitem:disabled,
+modelbutton:disabled {
+  color: #6b6480;
+}
+
+menubar,
+menubar > menuitem {
+  background-color: transparent;
+  color: #efe9f7;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+menubar > menuitem:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+separator,
+menu separator {
+  background-color: rgba(255, 255, 255, 0.08);
+  min-height: 1px;
+  min-width: 1px;
+}
+
+/* ---------- notebook / tabs ---------- */
+notebook > header {
+  background-color: #131020;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+notebook > header > tabs > tab {
+  min-height: 30px;
+  padding: 0 14px;
+  color: #a69eb8;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid transparent;
+}
+
+notebook > header > tabs > tab:checked {
+  background-color: #1a1526;
+  color: #efe9f7;
+  border-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: transparent;
+}
+
+notebook > stack {
+  background-color: #1a1526;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0 0 8px 8px;
+}
+
+/* ---------- scrollbars ---------- */
+scrollbar {
+  background-color: transparent;
+  border: none;
+}
+
+scrollbar slider {
+  min-width: 6px;
+  min-height: 24px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+scrollbar slider:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+scrollbar slider:active {
+  background-color: rgba(167, 139, 250, 0.65);
+}
+
+scrollbar.overlay-indicator:not(.dragging):not(.hovering) slider {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* ---------- controls ---------- */
+check,
+radio {
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background-color: #1a1526;
+  background-image: none;
+}
+
+radio {
+  border-radius: 50%;
+}
+
+check:checked,
+radio:checked {
+  background-image: linear-gradient(to bottom, #a78bfa, #7c3aed);
+  border-color: #8b5cf6;
+  color: #ffffff;
+}
+
+check:indeterminate {
+  background-image: linear-gradient(to bottom, #a78bfa, #7c3aed);
+  border-color: #8b5cf6;
+  color: #ffffff;
+}
+
+switch {
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+switch:checked {
+  background-image: linear-gradient(to bottom, #a78bfa, #7c3aed);
+  border-color: #8b5cf6;
+}
+
+switch slider {
+  border-radius: 50%;
+  background-color: #ffffff;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+scale trough {
+  min-height: 4px;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+scale highlight {
+  border-radius: 2px;
+  background-image: linear-gradient(to right, #8b5cf6, #a78bfa);
+}
+
+scale slider {
+  min-width: 16px;
+  min-height: 16px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+progressbar trough {
+  min-height: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.10);
+}
+
+progressbar progress {
+  min-height: 6px;
+  border-radius: 3px;
+  background-image: linear-gradient(to right, #7c3aed, #a78bfa);
+}
+
+levelbar block.filled {
+  background-color: #a78bfa;
+  border-radius: 3px;
+}
+
+/* ---------- misc ---------- */
+tooltip,
+tooltip.background {
+  background-color: #241d33;
+  color: #efe9f7;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 4px 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+infobar {
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+frame > border,
+.frame {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+}
+
+.card,
+.app-notification {
+  border-radius: 10px;
+  background-color: #1d1830;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+toolbar,
+.action-bar {
+  background-color: #1b1622;
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+statusbar {
+  background-color: #131020;
+  color: #a69eb8;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+link,
+*:link {
+  color: #a78bfa;
+}
+
+link:hover,
+*:link:hover {
+  color: #c4acff;
+}
+
+label.dim-label,
+.dim-label {
+  color: #8b84a0;
+}
+
+rubberband,
+.rubberband {
+  border: 1px solid rgba(167, 139, 250, 0.7);
+  background-color: rgba(167, 139, 250, 0.18);
+}
+
+.dnd {
+  border: 1px solid rgba(167, 139, 250, 0.8);
+}
+
+terminal-window,
+vte-terminal {
+  background-color: #100c17;
+  color: #d7d0e4;
+}

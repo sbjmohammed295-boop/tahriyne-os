@@ -1,0 +1,41 @@
+# Tahriyne OS — desktop
+# XFCE 4.18 chosen for RAM: see README "Why XFCE".
+xfce4
+xfce4-terminal
+xfce4-whiskermenu-plugin
+xfce4-notifyd
+xfce4-power-manager
+xfce4-screenshooter
+xfce4-taskmanager
+thunar
+thunar-archive-plugin
+thunar-volman
+mousepad
+ristretto
+parole
+atril
+file-roller
+plank
+
+# session, login, hardware
+lightdm
+lightdm-gtk-greeter
+network-manager
+network-manager-gnome
+blueman
+pulseaudio
+pavucontrol
+gnome-keyring
+
+# system utilities
+sudo
+curl
+git
+htop
+less
+unzip
+p7zip-full
+gvfs
+gvfs-backends
+xdg-user-dirs
+xdg-utils

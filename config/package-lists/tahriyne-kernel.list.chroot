@@ -1,0 +1,7 @@
+# Tahriyne OS — kernel and firmware
+# binder_linux (Waydroid) is a module of this kernel; see README.
+linux-image-amd64
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-misc-nonfree
