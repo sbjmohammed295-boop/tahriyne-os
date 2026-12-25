@@ -38,14 +38,52 @@ sudo apt-get clean
 df -h /
 
 # ---------------------------------------------------------------- 2. tools
-say "installing live-build and ISO tools"
-sudo apt-get update
-sudo apt-get install -y --no-install-recommends \
-    live-build debootstrap xorriso squashfs-tools \
+# The runner is Ubuntu, and its own live-build is a different generation with
+# different options: 3.0~a57 rejected --image-name and --updates on the first
+# real run. auto/config is written against Debian bookworm's 20230502, so that
+# package is installed from deb.debian.org and the version is asserted before
+# anything is built.
+say "installing the ISO toolchain"
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+APT_OPTS=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+sudo -E apt-get "${APT_OPTS[@]}" update
+sudo -E apt-get "${APT_OPTS[@]}" install --no-install-recommends \
+    debootstrap xorriso squashfs-tools \
     isolinux syslinux-common syslinux-efi syslinux \
     grub-pc-bin grub-efi-amd64-bin mtools dosfstools rsync cpio zstd \
-    fakeroot ca-certificates curl
-lb --version
+    fakeroot ca-certificates curl xz-utils
+
+say "installing Debian bookworm's live-build 20230502"
+IDX=/tmp/bookworm-Packages
+curl -fsSL --retry 3 http://deb.debian.org/debian/dists/bookworm/main/binary-amd64/Packages.xz \
+    | xz -dc > "$IDX"
+debian_url() {
+    awk -v p="$1" '$1=="Package:" && $2==p {f=1} f && $1=="Filename:" {print $2; exit}' "$IDX"
+}
+for pkg in live-build debian-archive-keyring; do
+    path=$(debian_url "$pkg")
+    if [ -z "$path" ]; then
+        echo "cannot find $pkg in the bookworm index" >&2
+        exit 1
+    fi
+    echo "  $pkg -> $path"
+    curl -fsSL --retry 3 -O "http://deb.debian.org/debian/$path"
+done
+# debian-archive-keyring matters: debootstrap verifies the bookworm Release
+# with it, and an Ubuntu runner does not ship it.
+sudo dpkg -i ./live-build_*_all.deb ./debian-archive-keyring_*_all.deb \
+    || sudo -E apt-get "${APT_OPTS[@]}" -f install
+
+LB_GOT=$(lb --version 2>&1 | head -1)
+echo "lb --version: $LB_GOT"
+case "$LB_GOT" in
+    *20230502*) ;;
+    *)
+        echo "ERROR: live-build is '$LB_GOT' but auto/config needs Debian bookworm's 20230502." >&2
+        echo "       The runner's own live-build does not understand --image-name / --updates." >&2
+        exit 1
+        ;;
+esac
 
 # ---------------------------------------------------------------- 3. theme
 say "building the theme package"
