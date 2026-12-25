@@ -34,10 +34,10 @@ window.tahriyne { background-color: #161220; }
 .appname { color: #f7f5fc; font-size: 14px; font-weight: 600; }
 .tagline { color: #a79dbd; font-size: 11.5px; }
 .meta { color: #8d84a4; font-size: 10.5px; }
-.badge { background-color: rgba(255,255,255,0.06); border-radius: 6px; padding: 1px 7px; color: #b9b0cf; font-size: 10px; }
+.badge { background-color: rgba(255,255,255,0.08); border-radius: 6px; padding: 1px 7px; color: #cfc8e0; font-size: 10px; }
 .tile { background-color: #7c3aed; border-radius: 11px; }
 .tile-letter { color: #ffffff; font-size: 17px; font-weight: 700; }
-.badge.alt { background-color: rgba(167,139,250,0.16); color: #c9b6ff; }
+.badge.alt { background-color: rgba(167,139,250,0.30); color: #ece3ff; }
 button.install { background-image: none; background-color: #7c3aed; color: #ffffff;
                  border: none; border-radius: 8px; padding: 5px 16px; font-size: 12px; font-weight: 600; }
 button.install:hover { background-color: #8b5cf6; }
@@ -56,7 +56,7 @@ button.remove { background-image: none; background-color: rgba(255,255,255,0.05)
                 border: 1px solid rgba(230,120,150,0.35); border-radius: 8px; padding: 5px 14px; font-size: 12px; }
 button.remove:hover { background-color: rgba(230,120,150,0.15); }
 button.install:disabled { background-color: rgba(255,255,255,0.06); color: #7c7391; }
-.badge.warn { background-color: rgba(240,180,90,0.15); color: #f2c98f; }
+.badge.warn { background-color: rgba(240,180,90,0.22); color: #f7d9ad; }
 """
 
 # ---------------------------------------------------------------- system facts
@@ -75,6 +75,21 @@ def current_arch():
 
 
 ARCH = os.environ.get("TAHRIYNE_ARCH") or current_arch()
+
+# Arabic is the interface language. Latin runs (licences, package names, sizes
+# in Mo/Go, brand names) are wrapped in an LTR isolate so the bidi algorithm
+# cannot reorder them inside an Arabic sentence: "GPL-3.0 · ≈ 570 Mo" must not
+# come out as "570 Mo · GPL-3.0".
+LRI, PDI = "\u2066", "\u2069"
+
+
+def ltr(text):
+    return LRI + str(text) + PDI
+
+
+def ar_num(value):
+    """Digits stay Western (Morocco writes 570, not ٥٧٠)."""
+    return str(value)
 
 
 def load_catalogue():
@@ -149,7 +164,7 @@ def tile_widget(text, size=40, font_size=17):
 
 class Store(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Tahriyne Store")
+        super().__init__(title="متجر " + ltr("Tahriyne"))
         self.set_wmclass("tahriyne-store", "TahriyneStore")
         self.get_style_context().add_class("tahriyne")
         self.set_default_size(1120, 720)
@@ -185,7 +200,7 @@ class Store(Gtk.Window):
         else:
             logo = tile_widget("T", 28, 14)
         head.pack_start(logo, False, False, 0)
-        title = Gtk.Label(label="Store", xalign=0)
+        title = Gtk.Label(label="المتجر", xalign=0)
         title.get_style_context().add_class("title")
         head.pack_start(title, False, False, 0)
         box.pack_start(head, False, False, 0)
@@ -197,7 +212,7 @@ class Store(Gtk.Window):
         # edit and not a code change. "all" is first in the file by convention.
         rows = [(c["id"], c["label"]) for c in self.catalogue.get("categories", [])]
         if not rows:
-            rows = [("all", "Tout")]
+            rows = [("all", "الكل")]
         for key, label in rows:
             row = Gtk.ListBoxRow()
             row.key = key
@@ -211,7 +226,7 @@ class Store(Gtk.Window):
         box.pack_start(self.listbox, False, False, 6)
 
         note = Gtk.Label(
-            label="Logiciels libres, depuis les dépôts Debian.\nAucun compte, aucun paiement.",
+            label="برامج حرة من مستودعات Debian.\nبلا حساب وبلا دفع.",
             xalign=0, justify=Gtk.Justification.LEFT,
         )
         note.get_style_context().add_class("subtitle")
@@ -230,7 +245,7 @@ class Store(Gtk.Window):
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         self.search = Gtk.SearchEntry()
         self.search.get_style_context().add_class("search")
-        self.search.set_placeholder_text("Rechercher un logiciel…")
+        self.search.set_placeholder_text("ابحث عن برنامج…")
         self.search.connect("search-changed", self._on_search)
         if self.query:
             self.search.set_text(self.query)
@@ -278,8 +293,9 @@ class Store(Gtk.Window):
         titles.pack_start(name, False, False, 0)
         badges = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         if app.get("replaces"):
-            alt = Gtk.Label(label="remplace " + app["replaces"], xalign=0)
-            alt.get_style_context().add_class("badge alt")
+            alt = Gtk.Label(label="بديل عن " + ltr(app["replaces"]), xalign=0)
+            alt.get_style_context().add_class("badge")
+            alt.get_style_context().add_class("alt")
             badges.pack_start(alt, False, False, 0)
         kind = self._kind(app)
         if kind:
@@ -288,9 +304,10 @@ class Store(Gtk.Window):
             badges.pack_start(tag, False, False, 0)
         if not ok_arch:
             arch_badge = Gtk.Label(
-                label="64 bits seulement" if "amd64" in app.get("arch", []) else ARCH,
+                label="64-بت فقط" if "amd64" in app.get("arch", []) else ltr(ARCH),
                 xalign=0)
-            arch_badge.get_style_context().add_class("badge warn")
+            arch_badge.get_style_context().add_class("badge")
+            arch_badge.get_style_context().add_class("warn")
             badges.pack_start(arch_badge, False, False, 0)
         if badges.get_children():
             titles.pack_start(badges, False, False, 0)
@@ -306,32 +323,32 @@ class Store(Gtk.Window):
         card.pack_start(tagline, False, False, 0)
 
         foot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        meta = Gtk.Label(label=f"{app['licence']} · {app['size']}", xalign=0)
+        meta = Gtk.Label(label=f"{ltr(app['licence'])} · {app['size']}", xalign=0)
         meta.get_style_context().add_class("meta")
         meta.set_ellipsize(Pango.EllipsizeMode.END)
         foot.pack_start(meta, True, True, 0)
 
         installed = tool_installed(app)
         if not ok_arch:
-            button = Gtk.Button(label="Indisponible")
+            button = Gtk.Button(label="غير متاح")
             button.get_style_context().add_class("install")
             button.set_sensitive(False)
             button.set_tooltip_text(
-                "Ce paquet n'existe pas pour " + ARCH + " dans Debian bookworm.")
+                "هذه الحزمة غير موجودة في Debian bookworm لمعمارية " + ltr(ARCH) + ".")
         elif app.get("manual"):
-            button = Gtk.Button(label="Télécharger")
+            button = Gtk.Button(label="تحميل")
             button.get_style_context().add_class("manual")
             button.connect("clicked", self._on_manual, app)
         elif installed and app.get("base"):
-            button = Gtk.Button(label="Installé (image)")
+            button = Gtk.Button(label="مثبّت في النظام")
             button.get_style_context().add_class("install")
             button.set_sensitive(False)
         elif installed:
-            button = Gtk.Button(label="Désinstaller")
+            button = Gtk.Button(label="إزالة")
             button.get_style_context().add_class("remove")
             button.connect("clicked", self._on_uninstall, app)
         else:
-            button = Gtk.Button(label="Installer")
+            button = Gtk.Button(label="تثبيت")
             button.get_style_context().add_class("install")
             button.connect("clicked", self._on_install, app)
         foot.pack_end(button, False, False, 0)
@@ -342,11 +359,11 @@ class Store(Gtk.Window):
     def _kind(app):
         setup = app.get("setup") or ""
         if setup == "whatsapp":
-            return "Android"
+            return "أندرويد"
         if setup.startswith("webapp-"):
-            return "web"
+            return "ويب"
         if setup:
-            return "dépôt officiel"
+            return "مستودع رسمي"
         return ""
 
     def _refresh(self):
@@ -360,9 +377,9 @@ class Store(Gtk.Window):
         self.flow.show_all()
         total = len(self.catalogue["apps"])
         self.count.set_text(
-            f"{len(shown)} logiciel{'s' if len(shown) > 1 else ''}"
-            + (f" sur {total}" if len(shown) != total else "")
-            + " · tout est gratuit et sans compte"
+            f"المعروض: {ar_num(len(shown))}"
+            + (f" من {ar_num(total)}" if len(shown) != total else "")
+            + " · كل شيء مجاني وبلا حساب"
         )
 
     def _matches(self, app):
@@ -394,10 +411,10 @@ class Store(Gtk.Window):
         dialog = Gtk.MessageDialog(
             transient_for=self, modal=True, message_type=Gtk.MessageType.INFO,
             buttons=Gtk.ButtonsType.OK_CANCEL,
-            text=f"{app['name']} ne s'installe pas depuis les dépôts",
+            text=f"{app['name']} لا يُثبَّت من المستودعات",
         )
         dialog.format_secondary_text(
-            f"{app.get('manual_note', '')}\n\n{app.get('url', '')}"
+            f"{app.get('manual_note', '')}\n\n{ltr(app.get('url', ''))}"
         )
         if dialog.run() == Gtk.ResponseType.OK and app.get("url"):
             subprocess.Popen(["xdg-open", app["url"]])
@@ -430,16 +447,16 @@ class Store(Gtk.Window):
     @staticmethod
     def _setup_label(setup):
         if setup == "whatsapp":
-            return "Installation d'Android (Waydroid) puis de l'APK officiel de WhatsApp…"
+            return "تثبيت أندرويد (Waydroid) ثم تطبيق واتساب الرسمي…"
         if setup.startswith("webapp-"):
-            return "Création du lanceur dans le menu…"
-        return "Ajout du dépôt officiel de l'éditeur, puis installation…"
+            return "إنشاء أيقونة في القائمة…"
+        return "إضافة مستودع الشركة الرسمي ثم التثبيت…"
 
     def _steps_for_install(self, app):
         steps = []
         if app.get("packages"):
             steps.append({
-                "label": "Téléchargement et installation des paquets Debian…",
+                "label": "تحميل حزم Debian وتثبيتها…",
                 "argv": install_argv(app["packages"]),
                 "progress": True,
             })
@@ -453,51 +470,50 @@ class Store(Gtk.Window):
         return steps
 
     def _on_install(self, _button, app):
-        packages = " ".join(app.get("packages") or []) or "aucun paquet Debian"
-        body = (f"Paquets : {packages}\nTaille estimée : {app['size']}\n"
-                f"Licence : {app['licence']}\n")
+        packages = " ".join(app.get("packages") or []) or "لا حزمة Debian"
+        body = (f"الحزم: {ltr(packages)}\nالحجم التقديري: {app['size']}\n"
+                f"الرخصة: {ltr(app['licence'])}\n")
         if app.get("setup"):
-            body += ("\nCette entrée télécharge aussi depuis l'éditeur du logiciel : "
-                     "le journal affiche chaque étape, et rien n'est caché.\n")
-        body += "\nLe mot de passe administrateur sera demandé."
+            body += ("\nهذه الأداة تُحمَّل أيضاً من موقع الشركة: "
+                     "السجل يُظهر كل خطوة، ولا شيء مخفي.\n")
+        body += "\nسيُطلب منك كلمة سر المدير."
         if not self._polkit_agent():
-            body += ("\n\nAucun agent d'authentification graphique n'a été trouvé : "
-                     "si la demande de mot de passe n'apparaît pas, lance dans un terminal :\n"
-                     "  sudo tahriyne-tool-setup " + (app.get("setup") or "<id>") + " install")
-            body += ""
-        if not self._confirm(f"Installer {app['name']} ?", body):
+            body += ("\n\nلم يُعثر على وكيل مصادقة رسومي: إن لم تظهر نافذة كلمة السر، "
+                     "شغّل في الطرفية:\n  " + ltr("sudo tahriyne-tool-setup "
+                                                  + (app.get("setup") or "<id>") + " install"))
+        if not self._confirm(f"تثبيت {app['name']}؟", body):
             return
         if NO_INSTALL:
-            self._log_window(app, f"Installation — {app['name']}",
-                             "[mode test] aucune installation lancée\n")
+            self._log_window(app, f"تثبيت — {app['name']}",
+                             "[وضع الاختبار] لم يُثبَّت شيء\n")
             return
         self._run_steps(app, self._steps_for_install(app),
-                        f"Installation — {app['name']}")
+                        f"تثبيت — {app['name']}")
 
     def _on_uninstall(self, _button, app):
         packages = " ".join(app.get("packages") or [])
-        body = (f"Paquets retirés : {packages}\n\n" if packages else "")
-        body += ("Les dépendances partagées avec le reste du système restent en place. "
-                 "Tes fichiers personnels ne sont pas touchés.")
+        body = (f"الحزم التي ستُزال: {ltr(packages)}\n\n" if packages else "")
+        body += ("الاعتماديات المشتركة مع بقية النظام تبقى في مكانها. "
+                 "ملفاتك الشخصية لا تُمسّ.")
         if app.get("setup"):
-            body += "\n\nCe que l'entrée a ajouté (dépôt, lanceur, application Android) sera retiré aussi."
-        if not self._confirm(f"Désinstaller {app['name']} ?", body):
+            body += "\n\nما أضافته هذه الأداة (مستودع، أيقونة، تطبيق أندرويد) سيُزال أيضاً."
+        if not self._confirm(f"إزالة {app['name']}؟", body):
             return
         steps = []
         if app.get("packages"):
-            steps.append({"label": f"Retrait de {packages}…",
+            steps.append({"label": f"إزالة {ltr(packages)}…",
                           "argv": remove_argv(app), "progress": True})
         if app.get("setup"):
-            steps.append({"label": "Nettoyage des fichiers ajoutés…",
+            steps.append({"label": "تنظيف الملفات المضافة…",
                           "argv": setup_argv(app, "remove"),
                           "progress": False})
         if not steps:
             return
         if NO_INSTALL:
-            self._log_window(app, f"Désinstallation — {app['name']}",
-                             "[mode test] rien n'a été retiré\n")
+            self._log_window(app, f"إزالة — {app['name']}",
+                             "[وضع الاختبار] لم تُزَل أي حزمة\n")
             return
-        self._run_steps(app, steps, f"Désinstallation — {app['name']}")
+        self._run_steps(app, steps, f"إزالة — {app['name']}")
 
     def _log_window(self, app, title, initial=""):
         win = Gtk.Window(title=title, transient_for=self)
@@ -523,7 +539,7 @@ class Store(Gtk.Window):
         buffer.create_mark("end", buffer.get_end_iter(), False)
         scroller.add(view)
         box.pack_start(scroller, True, True, 0)
-        close = Gtk.Button(label="Fermer")
+        close = Gtk.Button(label="إغلاق")
         close.connect("clicked", lambda *_: win.destroy())
         box.pack_end(close, False, False, 0)
         win.show_all()
@@ -549,7 +565,7 @@ class Store(Gtk.Window):
             if match:
                 pct = min(100, int(match.group(1))) / 100.0
                 bar.set_fraction(base + span * pct)
-                bar.set_text(f"{int((base + span * pct) * 100)} %")
+                bar.set_text(f"{int((base + span * pct) * 100)}٪")
             return False
 
         def worker():
@@ -559,7 +575,7 @@ class Store(Gtk.Window):
                 span = 1.0 / total
                 GLib.idle_add(label.set_text, step["label"])
                 GLib.idle_add(bar.set_fraction, base)
-                GLib.idle_add(bar.set_text, f"{int(base * 100)} %")
+                GLib.idle_add(bar.set_text, f"{int(base * 100)}٪")
                 try:
                     proc = subprocess.Popen(
                         step["argv"], stdout=subprocess.PIPE,
@@ -567,7 +583,7 @@ class Store(Gtk.Window):
                     )
                 except FileNotFoundError:
                     GLib.idle_add(label.set_text,
-                                  "pkexec introuvable : rien n'a été fait.")
+                                  "pkexec غير موجود: لم يُفعل شيء.")
                     GLib.idle_add(self._refresh)
                     return
                 for line in proc.stdout:
@@ -577,16 +593,16 @@ class Store(Gtk.Window):
                 code = proc.wait()
                 if code != 0:
                     GLib.idle_add(bar.set_fraction, 0.0)
-                    GLib.idle_add(bar.set_text, "échec")
+                    GLib.idle_add(bar.set_text, "فشل")
                     GLib.idle_add(
                         label.set_text,
-                        f"Échec (code {code}). Rien de plus n'a été fait ; le journal dit pourquoi.")
+                        f"فشل (الرمز {code}). لم يُفعل شيء آخر، والسجل يقول السبب.")
                     GLib.idle_add(self._refresh)
                     return
                 GLib.idle_add(bar.set_fraction, base + span)
             GLib.idle_add(bar.set_fraction, 1.0)
-            GLib.idle_add(bar.set_text, "100 %")
-            GLib.idle_add(label.set_text, f"{app['name']} : terminé.")
+            GLib.idle_add(bar.set_text, "100٪")
+            GLib.idle_add(label.set_text, f"{app['name']}: تمّ.")
             GLib.idle_add(self._refresh)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -628,6 +644,10 @@ def main():
     if os.environ.get("TAHRIYNE_STORE_SELFTEST") == "1":
         selftest()
         return
+    # The whole interface is Arabic: mirror the layout, not only the words.
+    # The sidebar moves to the right, packing and the tile flow follow, and
+    # every label aligns to the right edge.
+    Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
     app = Store()
     app.connect("destroy", Gtk.main_quit)
     app.show_all()

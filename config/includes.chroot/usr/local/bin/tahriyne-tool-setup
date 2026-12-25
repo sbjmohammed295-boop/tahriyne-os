@@ -36,7 +36,7 @@ invoking_user() {
 
 need_root() {
     if [ "$(id -u)" -ne 0 ]; then
-        die "cette action doit tourner en root (le store le fait via pkexec)"
+        die "هذا الإجراء يحتاج صلاحية الجذر (المتجر يفعلها عبر pkexec)"
     fi
 }
 
@@ -49,26 +49,26 @@ add_repo() {
     local name="$1" keyurl="$2" fpr="$3" line="$4"
     local tmp keyring="/etc/apt/sources.list.d/tahriyne-$name.list"
     tmp=$(mktemp)
-    say "Clé du dépôt $name : $keyurl"
-    curl -fsSL --retry 3 -o "$tmp" "$keyurl" || { rm -f "$tmp"; die "téléchargement de la clé $name impossible"; }
+    say "مفتاح المستودع $name: $keyurl"
+    curl -fsSL --retry 3 -o "$tmp" "$keyurl" || { rm -f "$tmp"; die "تعذّر تحميل مفتاح $name"; }
     local got
     got=$(gpg --show-keys --with-colons "$tmp" 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')
     if [ "$got" != "$fpr" ]; then
         rm -f "$tmp"
-        die "empreinte de la clé $name = '$got', attendue '$fpr' : dépôt refusé"
+        die "بصمة مفتاح $name = '$got'، والمتوقّع '$fpr': المستودع مرفوض"
     fi
-    gpg --dearmor < "$tmp" > "$KEYRINGS/tahriyne-$name.gpg" || { rm -f "$tmp"; die "clé $name illisible"; }
+    gpg --dearmor < "$tmp" > "$KEYRINGS/tahriyne-$name.gpg" || { rm -f "$tmp"; die "مفتاح $name غير مقروء"; }
     chmod 0644 "$KEYRINGS/tahriyne-$name.gpg"
     rm -f "$tmp"
     printf '%s\n' "$line" > "$keyring"
-    say "Dépôt ajouté : $keyring"
-    apt-get update || die "apt-get update a échoué après l'ajout du dépôt $name"
+    say "أُضيف المستودع: $keyring"
+    apt-get update || die "فشل apt-get update بعد إضافة مستودع $name"
 }
 
 drop_repo() {
     local name="$1"
     rm -f "/etc/apt/sources.list.d/tahriyne-$name.list" "$KEYRINGS/tahriyne-$name.gpg"
-    apt-get update || say "attention : apt-get update a échoué après le retrait du dépôt $name"
+    apt-get update || say "تنبيه: فشل apt-get update بعد إزالة مستودع $name"
 }
 
 # ------------------------------------------------------------------ web apps
@@ -83,50 +83,50 @@ webapp() {
 [Desktop Entry]
 Type=Application
 Name=$label
-Comment=Ouvre $url dans sa propre fenêtre Firefox
+Comment=يفتح $url في نافذة فايرفوكس خاصة به
 Exec=firefox-esr --new-instance --profile $profile $url
 Icon=$icon
 Terminal=false
 Categories=Network;
 StartupNotify=true
 DESKTOP
-    say "Lanceur créé : $dir/tahriyne-tool-$short.desktop"
-    say "Profil Firefox dédié (connexion gardée ici) : $profile"
+    say "أُنشئت الأيقونة: $dir/tahriyne-tool-$short.desktop"
+    say "ملف فايرفوكس خاص (يُحفظ الدخول هنا): $profile"
 }
 
 webapp_remove() {
     local id="$1" short="${1#webapp-}"
     rm -f "$HOME/.local/share/applications/tahriyne-tool-$short.desktop"
-    say "Lanceur retiré. Les données du site restent dans ~/.tahriyne/webapps/$short"
+    say "أُزيلت الأيقونة. بيانات الموقع تبقى في ~/.tahriyne/webapps/$short"
 }
 
 # ------------------------------------------------------------------- Waydroid
 ensure_waydroid() {
     if [ -e /usr/share/tahriyne/waydroid-unavailable ] || ! command -v waydroid >/dev/null 2>&1; then
-        say "Waydroid n'est pas dans cette image : les applications Android ne peuvent pas s'installer ici."
+        say "Waydroid غير موجود في هذه النسخة: تطبيقات أندرويد لا يمكن تثبيتها هنا."
         [ -e /usr/share/tahriyne/waydroid-unavailable ] && cat /usr/share/tahriyne/waydroid-unavailable
         return 1
     fi
     if ! lsmod 2>/dev/null | grep -q '^binder_linux'; then
-        modprobe binder_linux 2>/dev/null || say "note : binder_linux pas encore chargé (un redémarrage peut être nécessaire)"
+        modprobe binder_linux 2>/dev/null || say "ملاحظة: binder_linux غير محمّل بعد (قد يلزم إعادة تشغيل)"
     fi
     if [ ! -f /var/lib/waydroid/images/system.img ]; then
-        say "Android n'est pas encore installé : téléchargement de l'image (~1 Go), c'est la partie longue."
+        say "أندرويد غير مثبّت بعد: تحميل الصورة (حوالي 1 غيغا)، وهذا هو الجزء الطويل."
         waydroid init -s GAPPS || return 1
     else
-        say "Image Android déjà présente."
+        say "صورة أندرويد موجودة أصلاً."
     fi
-    systemctl enable --now waydroid-container 2>/dev/null || say "note : waydroid-container n'a pas pu être activé"
+    systemctl enable --now waydroid-container 2>/dev/null || say "ملاحظة: تعذّر تفعيل waydroid-container"
     return 0
 }
 
 start_session() {
     local user="$1"
     if pgrep -u "$user" -f 'waydroid session' >/dev/null 2>&1; then
-        say "Session Android déjà lancée pour $user."
+        say "جلسة أندرويد تعمل أصلاً للمستخدم $user."
         return 0
     fi
-    say "Démarrage de la session Android pour $user…"
+    say "تشغيل جلسة أندرويد للمستخدم $user…"
     su - "$user" -c 'nohup waydroid session start >"$HOME/.tahriyne-waydroid-session.log" 2>&1 &' 2>/dev/null \
         || runuser -u "$user" -- nohup waydroid session start >/tmp/waydroid-session.log 2>&1 &
     sleep 10
@@ -147,7 +147,7 @@ Terminal=false
 Categories=Network;
 DESKTOP
     chown -R "$user":"$user" "$home/.local/share/applications" "$home/.tahriyne" 2>/dev/null || true
-    say "Lanceur créé pour $user : $name"
+    say "أُنشئت الأيقونة للمستخدم $user: $name"
 }
 
 # ------------------------------------------------------------------- handlers
@@ -155,25 +155,25 @@ install_whatsapp() {
     need_root
     local user apk
     user=$(invoking_user)
-    step 1/4 "Android (Waydroid)"
-    ensure_waydroid || die "Waydroid indisponible : WhatsApp n'a pas été installé"
+    step 1/4 "أندرويد (Waydroid)"
+    ensure_waydroid || die "Waydroid غير متاح: لم يُثبَّت واتساب"
     start_session "$user"
-    step 2/4 "Téléchargement de l'APK officiel (whatsapp.com, ~177 Mo)"
+    step 2/4 "تحميل التطبيق الرسمي (whatsapp.com، حوالي 177 ميغا)"
     mkdir -p "$CACHE"
     apk="$CACHE/WhatsApp.apk"
     curl -fL --retry 3 --progress-bar -o "$apk" https://www.whatsapp.com/android/current/WhatsApp.apk \
-        || die "téléchargement de l'APK impossible"
+        || die "تعذّر تحميل التطبيق"
     local size
     size=$(stat -c%s "$apk")
-    [ "$size" -gt 50000000 ] || die "le fichier téléchargé fait $size octets : ce n'est pas un APK"
-    head -c4 "$apk" | grep -q 'PK' || die "le fichier téléchargé n'est pas une archive APK"
-    say "APK : $(sha256sum "$apk" | cut -d' ' -f1)"
-    step 3/4 "Installation dans Android"
-    waydroid app install "$apk" || die "waydroid app install a échoué (session Android pas prête ?)"
-    step 4/4 "Lanceur"
+    [ "$size" -gt 50000000 ] || die "الملف المحمَّل حجمه $size بايت: ليس تطبيق أندرويد"
+    head -c4 "$apk" | grep -q 'PK' || die "الملف المحمَّل ليس أرشيف APK"
+    say "بصمة التطبيق: $(sha256sum "$apk" | cut -d' ' -f1)"
+    step 3/4 "التثبيت داخل أندرويد"
+    waydroid app install "$apk" || die "فشل تثبيت التطبيق (هل جلسة أندرويد جاهزة؟)"
+    step 4/4 "الأيقونة"
     user_desktop_entry "$user" whatsapp "WhatsApp" "waydroid app launch com.whatsapp" "whatsapp"
     mark_installed whatsapp
-    say "WhatsApp est installé. Il apparaît aussi dans le menu Android de Waydroid."
+    say "واتساب مثبّت. يظهر أيضاً في قائمة تطبيقات أندرويد داخل Waydroid."
 }
 
 remove_whatsapp() {
@@ -181,89 +181,89 @@ remove_whatsapp() {
     local user
     user=$(invoking_user)
     if command -v waydroid >/dev/null 2>&1; then
-        waydroid app remove com.whatsapp || say "note : waydroid n'a pas pu retirer l'application (session arrêtée ?)"
+        waydroid app remove com.whatsapp || say "ملاحظة: تعذّر على waydroid إزالة التطبيق (الجلسة متوقفة؟)"
     fi
     rm -f "$(getent passwd "$user" | cut -d: -f6)/.local/share/applications/tahriyne-tool-whatsapp.desktop"
     unmark whatsapp
-    say "WhatsApp retiré. Android (Waydroid) et son image restent en place."
+    say "أُزيل واتساب. أندرويد (Waydroid) وصورته يبقيان في مكانهما."
 }
 
 install_protonvpn() {
     need_root
-    step 1/3 "Dépôt officiel Proton"
+    step 1/3 "مستودع Proton الرسمي"
     add_repo proton https://repo.protonvpn.com/debian/public_key.asc \
         84B0D3492C76C9C6F5873C18EDA3E22630349F1C \
         "deb [signed-by=$KEYRINGS/tahriyne-proton.gpg] https://repo.protonvpn.com/debian stable main"
-    step 2/3 "Client ProtonVPN"
+    step 2/3 "عميل ProtonVPN"
     DEBIAN_FRONTEND=gnome apt-get install -y proton-vpn-gnome-desktop \
-        || die "installation de proton-vpn-gnome-desktop impossible"
-    step 3/3 "Compte"
-    say "Ouvre « ProtonVPN » dans le menu et connecte-toi avec un compte Proton gratuit."
+        || die "تعذّر تثبيت proton-vpn-gnome-desktop"
+    step 3/3 "الحساب"
+    say "افتح ProtonVPN من القائمة وسجّل الدخول بحساب Proton مجاني."
     mark_installed protonvpn
 }
 
 remove_protonvpn() {
     need_root
-    apt-get purge -y proton-vpn-gnome-desktop || say "note : le paquet n'était plus installé"
+    apt-get purge -y proton-vpn-gnome-desktop || say "ملاحظة: الحزمة لم تكن مثبّتة"
     drop_repo proton
     unmark protonvpn
-    say "ProtonVPN retiré, dépôt et clé supprimés."
+    say "أُزيل ProtonVPN، ومعه المستودع والمفتاح."
 }
 
 install_cloudflare_warp() {
     need_root
-    step 1/3 "Dépôt officiel Cloudflare"
+    step 1/3 "مستودع Cloudflare الرسمي"
     add_repo cloudflare https://pkg.cloudflareclient.com/pubkey.gpg \
         C068A2B5771775193CBE1F2F6E2DD2174FA1C3BA \
         "deb [signed-by=$KEYRINGS/tahriyne-cloudflare.gpg] https://pkg.cloudflareclient.com/ bookworm main"
-    step 2/3 "Client WARP"
-    DEBIAN_FRONTEND=gnome apt-get install -y cloudflare-warp || die "installation de cloudflare-warp impossible"
-    step 3/3 "Enregistrement"
-    say "Termine avec : warp-cli registration new   (puis : warp-cli connect)"
+    step 2/3 "عميل WARP"
+    DEBIAN_FRONTEND=gnome apt-get install -y cloudflare-warp || die "تعذّر تثبيت cloudflare-warp"
+    step 3/3 "التسجيل"
+    say "أكمل بالأمر: warp-cli registration new   ثم: warp-cli connect"
     mark_installed cloudflare-warp
 }
 
 remove_cloudflare_warp() {
     need_root
-    apt-get purge -y cloudflare-warp || say "note : le paquet n'était plus installé"
+    apt-get purge -y cloudflare-warp || say "ملاحظة: الحزمة لم تكن مثبّتة"
     drop_repo cloudflare
     unmark cloudflare-warp
-    say "Cloudflare WARP retiré, dépôt et clé supprimés."
+    say "أُزيل Cloudflare WARP، ومعه المستودع والمفتاح."
 }
 
 install_vscode() {
     need_root
-    step 1/3 "Dépôt officiel Microsoft"
+    step 1/3 "مستودع مايكروسوفت الرسمي"
     add_repo microsoft https://packages.microsoft.com/keys/microsoft.asc \
         BC528686B50D79E339D3721CEB3E94ADBE1229CF \
         "deb [arch=amd64 signed-by=$KEYRINGS/tahriyne-microsoft.gpg] https://packages.microsoft.com/repos/code stable main"
     step 2/3 "VS Code"
-    DEBIAN_FRONTEND=gnome apt-get install -y code || die "installation de code impossible"
-    step 3/3 "Fin"
-    say "VS Code est dans le menu (commande : code)."
+    DEBIAN_FRONTEND=gnome apt-get install -y code || die "تعذّر تثبيت code"
+    step 3/3 "انتهى"
+    say "VS Code في القائمة (الأمر: code)."
     mark_installed vscode
 }
 
 remove_vscode() {
     need_root
-    apt-get purge -y code || say "note : le paquet n'était plus installé"
+    apt-get purge -y code || say "ملاحظة: الحزمة لم تكن مثبّتة"
     drop_repo microsoft
     unmark vscode
-    say "VS Code retiré, dépôt et clé Microsoft supprimés."
+    say "أُزيل VS Code، ومعه مستودع مايكروسوفت ومفتاحه."
 }
 
 install_wireshark() {
     need_root
     local user
     user=$(invoking_user)
-    step 1/2 "Groupe wireshark"
+    step 1/2 "مجموعة wireshark"
     # Le paquet crée le groupe ; on y ajoute l'utilisateur pour capturer sans root.
     if getent group wireshark >/dev/null 2>&1; then
-        usermod -aG wireshark "$user" && say "$user ajouté au groupe wireshark (effectif à la prochaine session)."
+        usermod -aG wireshark "$user" && say "أُضيف $user إلى مجموعة wireshark (يسري في الجلسة القادمة)."
     else
-        say "note : le groupe wireshark n'existe pas encore, rien à ajouter."
+        say "ملاحظة: مجموعة wireshark غير موجودة بعد، لا شيء يُضاف."
     fi
-    step 2/2 "Fin"
+    step 2/2 "انتهى"
     mark_installed wireshark
 }
 
@@ -275,16 +275,16 @@ remove_wireshark() {
         gpasswd -d "$user" wireshark >/dev/null 2>&1 || true
     fi
     unmark wireshark
-    say "Utilisateur retiré du groupe wireshark. Le paquet est retiré par le store."
+    say "أُزيل المستخدم من مجموعة wireshark. الحزمة يزيلها المتجر."
 }
 
 install_ollama() {
     need_root
-    step 1/2 "Installateur officiel Ollama (ollama.com/install.sh)"
-    say "Ce script vient d'Ollama : il installe le binaire dans /usr/local et un service systemd."
-    curl -fsSL https://ollama.com/install.sh | sh || die "l'installateur Ollama a échoué"
-    step 2/2 "Premier modèle"
-    say "Ensuite, dans un terminal : ollama run llama3.2   (le modèle fait 2 Go)"
+    step 1/2 "مثبّت Ollama الرسمي (ollama.com/install.sh)"
+    say "هذا السكربت من Ollama نفسها: يثبّت البرنامج في /usr/local ويضيف خدمة systemd."
+    curl -fsSL https://ollama.com/install.sh | sh || die "فشل مثبّت Ollama"
+    step 2/2 "أول نموذج"
+    say "بعدها في الطرفية: ollama run llama3.2   (حجم النموذج 2 غيغا)"
     mark_installed ollama
 }
 
@@ -297,7 +297,7 @@ remove_ollama() {
     rm -f /usr/local/bin/ollama /etc/systemd/system/ollama.service
     systemctl daemon-reload 2>/dev/null || true
     unmark ollama
-    say "Ollama retiré. Les modèles téléchargés restent dans /usr/share/ollama et ~/.ollama"
+    say "أُزيل Ollama. النماذج المحمَّلة تبقى في /usr/share/ollama و ~/.ollama"
 }
 
 # ----------------------------------------------------------------------- main
@@ -320,7 +320,7 @@ case "$ID" in
             webapp_remove "$ID"
         else
             webapp "$ID" "$url" "$label" "firefox-esr"
-            say "Facebook et Messenger demandent une connexion dans la fenêtre : elle est gardée dans le profil dédié."
+            say "فيسبوك وماسنجر يطلبان تسجيل الدخول في النافذة: يُحفظ في الملف الخاص."
         fi
         exit 0
         ;;
@@ -328,7 +328,7 @@ esac
 
 case " $ID " in
     " whatsapp "|" protonvpn "|" cloudflare-warp "|" vscode "|" wireshark "|" ollama ") ;;
-    *) die "entrée inconnue : '$ID' (voir --list)" ;;
+    *) die "مدخل غير معروف: '$ID' (انظر --list)" ;;
 esac
 
 need_root
@@ -350,4 +350,4 @@ case "$ID:$ACTION" in
 esac
 
 say ""
-say "Terminé : $ID ($ACTION)."
+say "تمّ: $ID ($ACTION)."
