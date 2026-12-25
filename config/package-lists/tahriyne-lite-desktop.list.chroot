@@ -45,3 +45,6 @@ less
 unzip
 xdg-utils
 xdg-user-dirs
+
+# polkit authentication agent: pkexec needs one to raise the password prompt
+lxpolkit

@@ -1,7 +1,7 @@
 {
- "version": "1.0",
- "updated": "2026-12-24",
- "note": "Curated catalogue for Tahriyne Store. Every package installs from the Debian bookworm repositories configured on the image. Sizes are the full dependency closure measured against the bookworm Packages index, so the real download is smaller for anything already present.",
+ "version": "1.1",
+ "updated": "2026-12-25",
+ "note": "Curated catalogue for Tahriyne Store. Every apt package installs from the Debian bookworm repositories configured on the image and was checked against the bookworm Packages index for amd64 and i386. Sizes are the full dependency closure measured on the amd64 index, so the real download is smaller for anything already present. Entries with \"setup\" run /usr/local/bin/tahriyne-tool-setup after (or instead of) apt.",
  "categories": [
   {
    "id": "all",
@@ -26,6 +26,34 @@
   {
    "id": "media",
    "label": "Lecture"
+  },
+  {
+   "id": "tools",
+   "label": "أدوات"
+  },
+  {
+   "id": "tools-comms",
+   "label": "أدوات · التواصل"
+  },
+  {
+   "id": "tools-vpn",
+   "label": "أدوات · VPN"
+  },
+  {
+   "id": "tools-dev",
+   "label": "أدوات · البرمجة"
+  },
+  {
+   "id": "tools-security",
+   "label": "أدوات · الأمن والشبكة"
+  },
+  {
+   "id": "tools-media",
+   "label": "أدوات · المونتاج والتصميم"
+  },
+  {
+   "id": "tools-system",
+   "label": "أدوات · النظام"
   }
  ],
  "apps": [
@@ -39,7 +67,7 @@
     "gimp"
    ],
    "licence": "GPL-3.0+",
-   "size": "≈ 142 Mo",
+   "size": "≈ 540 Mo",
    "version": "2.10.34"
   },
   {
@@ -52,7 +80,7 @@
     "krita"
    ],
    "licence": "GPL-2.0+",
-   "size": "≈ 193 Mo",
+   "size": "≈ 610 Mo",
    "version": "5.1.5"
   },
   {
@@ -65,7 +93,7 @@
     "inkscape"
    ],
    "licence": "GPL-2.0+",
-   "size": "≈ 112 Mo",
+   "size": "≈ 460 Mo",
    "version": "1.2.2"
   },
   {
@@ -78,7 +106,7 @@
     "kdenlive"
    ],
    "licence": "GPL-2.0+",
-   "size": "≈ 383 Mo",
+   "size": "≈ 1.2 Go",
    "version": "22.12.3"
   },
   {
@@ -91,7 +119,7 @@
     "shotcut"
    ],
    "licence": "GPL-3.0+",
-   "size": "≈ 225 Mo",
+   "size": "≈ 780 Mo",
    "version": "22.12.21"
   },
   {
@@ -104,7 +132,7 @@
     "obs-studio"
    ],
    "licence": "GPL-2.0+",
-   "size": "≈ 173 Mo",
+   "size": "≈ 590 Mo",
    "version": "29.0.2"
   },
   {
@@ -131,7 +159,7 @@
     "libreoffice"
    ],
    "licence": "MPL-2.0",
-   "size": "≈ 219 Mo",
+   "size": "≈ 730 Mo",
    "version": "7.4.7"
   },
   {
@@ -144,7 +172,7 @@
     "libreoffice-draw"
    ],
    "licence": "MPL-2.0",
-   "size": "≈ 152 Mo",
+   "size": "≈ 480 Mo",
    "version": "7.4.7"
   },
   {
@@ -157,7 +185,7 @@
     "pdfarranger"
    ],
    "licence": "GPL-3.0+",
-   "size": "≈ 80 Mo",
+   "size": "≈ 300 Mo",
    "version": "1.9.2"
   },
   {
@@ -170,7 +198,7 @@
     "okular"
    ],
    "licence": "GPL-2.0+",
-   "size": "≈ 215 Mo",
+   "size": "≈ 790 Mo",
    "version": "22.12.3"
   },
   {
@@ -183,7 +211,7 @@
     "xournalpp"
    ],
    "licence": "GPL-2.0+",
-   "size": "≈ 75 Mo",
+   "size": "≈ 280 Mo",
    "version": "1.1.3"
   },
   {
@@ -196,8 +224,672 @@
     "vlc"
    ],
    "licence": "GPL-2.0+",
-   "size": "≈ 139 Mo",
+   "size": "≈ 500 Mo",
    "version": "3.0.23"
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram Desktop",
+   "category": "tools-comms",
+   "tagline": "Telegram sur le bureau, client Linux officiel : pas besoin d'Android.",
+   "replaces": "",
+   "packages": [
+    "telegram-desktop"
+   ],
+   "licence": "GPL-3.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 570 Mo",
+   "version": "4.6.5"
+  },
+  {
+   "id": "whatsapp",
+   "name": "WhatsApp",
+   "category": "tools-comms",
+   "tagline": "WhatsApp dans Android (Waydroid). Installe Android d'abord (1 Go), puis l'APK officiel.",
+   "replaces": "",
+   "packages": [],
+   "licence": "Propriétaire, gratuit",
+   "setup": "whatsapp",
+   "arch": [
+    "amd64"
+   ],
+   "size": "≈ 1,2 Go (Android 1 Go + APK 177 Mo)",
+   "version": ""
+  },
+  {
+   "id": "facebook",
+   "name": "Facebook",
+   "category": "tools-comms",
+   "tagline": "Facebook dans sa propre fenêtre Firefox (déjà installé). Ni Android, ni compte Google.",
+   "replaces": "",
+   "packages": [],
+   "licence": "Propriétaire, gratuit",
+   "setup": "webapp-facebook",
+   "root": false,
+   "size": "0 Mo (Firefox déjà là)",
+   "version": ""
+  },
+  {
+   "id": "messenger",
+   "name": "Messenger",
+   "category": "tools-comms",
+   "tagline": "Messenger en application web, dans sa propre fenêtre.",
+   "replaces": "",
+   "packages": [],
+   "licence": "Propriétaire, gratuit",
+   "setup": "webapp-messenger",
+   "root": false,
+   "size": "0 Mo (Firefox déjà là)",
+   "version": ""
+  },
+  {
+   "id": "protonvpn",
+   "name": "ProtonVPN",
+   "category": "tools-vpn",
+   "tagline": "VPN gratuit sans limite de données. Compte Proton gratuit obligatoire.",
+   "replaces": "",
+   "packages": [],
+   "licence": "GPL-3.0",
+   "setup": "protonvpn",
+   "size": "≈ 45 Mo",
+   "version": ""
+  },
+  {
+   "id": "cloudflare-warp",
+   "name": "Cloudflare WARP",
+   "category": "tools-vpn",
+   "tagline": "VPN gratuit de Cloudflare (1.1.1.1) : rapide, sans compte. 64 bits uniquement.",
+   "replaces": "",
+   "packages": [],
+   "licence": "Propriétaire, gratuit",
+   "setup": "cloudflare-warp",
+   "arch": [
+    "amd64"
+   ],
+   "size": "≈ 35 Mo",
+   "version": ""
+  },
+  {
+   "id": "windscribe",
+   "name": "Windscribe",
+   "category": "tools-vpn",
+   "tagline": "VPN gratuit 10 Go par mois. Le paquet se télécharge sur leur site, avec un compte.",
+   "replaces": "",
+   "packages": [],
+   "licence": "Propriétaire, gratuit",
+   "manual": true,
+   "url": "https://windscribe.com/guides/linux",
+   "size": "≈ 30 Mo",
+   "manual_note": "Windscribe ne publie pas de dépôt apt public : il faut créer un compte gratuit, puis télécharger leur .deb pour Debian 12 sur leur site. Le store ouvre la page ; l'installation se fait d'un double-clic.",
+   "version": ""
+  },
+  {
+   "id": "vpn-manual",
+   "name": "OpenVPN + WireGuard",
+   "category": "tools-vpn",
+   "tagline": "Clients standards : importe n'importe quelle configuration VPN dans NetworkManager.",
+   "replaces": "",
+   "packages": [
+    "network-manager-openvpn",
+    "wireguard-tools"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 100 Mo",
+   "version": "1.10.2"
+  },
+  {
+   "id": "vscode",
+   "name": "Visual Studio Code",
+   "category": "tools-dev",
+   "tagline": "Éditeur de code de Microsoft, depuis leur dépôt officiel. 64 bits uniquement.",
+   "replaces": "",
+   "packages": [],
+   "licence": "Propriétaire, gratuit",
+   "setup": "vscode",
+   "arch": [
+    "amd64"
+   ],
+   "size": "≈ 350 Mo",
+   "version": ""
+  },
+  {
+   "id": "git",
+   "name": "Git",
+   "category": "tools-dev",
+   "tagline": "Versionner son code. Déjà installé sur l'image : le store le montre comme tel.",
+   "replaces": "",
+   "packages": [
+    "git"
+   ],
+   "licence": "GPL-2.0",
+   "base": true,
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 150 Mo",
+   "version": "2.39.5"
+  },
+  {
+   "id": "python-dev",
+   "name": "Python 3 + pip",
+   "category": "tools-dev",
+   "tagline": "Python complet : pip, environnements virtuels, en-têtes pour compiler des modules.",
+   "replaces": "",
+   "packages": [
+    "python3",
+    "python3-pip",
+    "python3-venv",
+    "python3-dev"
+   ],
+   "licence": "PSF-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 130 Mo",
+   "version": "3.11.2"
+  },
+  {
+   "id": "nodejs",
+   "name": "Node.js + npm",
+   "category": "tools-dev",
+   "tagline": "JavaScript côté serveur et outils de build (Node 18 LTS).",
+   "replaces": "",
+   "packages": [
+    "nodejs",
+    "npm"
+   ],
+   "licence": "MIT",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 190 Mo",
+   "version": "18.20.4"
+  },
+  {
+   "id": "buildtools",
+   "name": "Compilateur C/C++",
+   "category": "tools-dev",
+   "tagline": "gcc, make, gdb : compiler et déboguer des programmes.",
+   "replaces": "",
+   "packages": [
+    "build-essential",
+    "gcc",
+    "make",
+    "gdb"
+   ],
+   "licence": "GPL-3.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 400 Mo",
+   "version": "12.9"
+  },
+  {
+   "id": "gh",
+   "name": "GitHub CLI",
+   "category": "tools-dev",
+   "tagline": "Gérer ses dépôts GitHub depuis le terminal, après « gh auth login ».",
+   "replaces": "",
+   "packages": [
+    "gh"
+   ],
+   "licence": "MIT",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 50 Mo",
+   "version": "2.23.0"
+  },
+  {
+   "id": "nmap",
+   "name": "Nmap",
+   "category": "tools-security",
+   "tagline": "Cartographier un réseau et voir les ports ouverts de ses propres machines.",
+   "replaces": "",
+   "packages": [
+    "nmap"
+   ],
+   "licence": "NPSL",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 55 Mo",
+   "version": "7.93"
+  },
+  {
+   "id": "wireshark",
+   "name": "Wireshark",
+   "category": "tools-security",
+   "tagline": "Analyser le trafic paquet par paquet. L'utilisateur est ajouté au groupe wireshark.",
+   "replaces": "",
+   "packages": [
+    "wireshark"
+   ],
+   "licence": "GPL-2.0",
+   "setup": "wireshark",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 450 Mo",
+   "version": "4.0.17"
+  },
+  {
+   "id": "tshark",
+   "name": "Tshark",
+   "category": "tools-security",
+   "tagline": "La capture en ligne de commande, pour les scripts et les grosses traces.",
+   "replaces": "",
+   "packages": [
+    "tshark"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 210 Mo",
+   "version": "4.0.17"
+  },
+  {
+   "id": "aircrack-ng",
+   "name": "Aircrack-ng",
+   "category": "tools-security",
+   "tagline": "Audit Wi-Fi : airmon-ng, airodump-ng, analyse des handshakes de son propre réseau.",
+   "replaces": "",
+   "packages": [
+    "aircrack-ng"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 85 Mo",
+   "version": "1.7"
+  },
+  {
+   "id": "wavemon",
+   "name": "Wavemon",
+   "category": "tools-security",
+   "tagline": "Surveiller la qualité du signal Wi-Fi en direct, dans le terminal.",
+   "replaces": "",
+   "packages": [
+    "wavemon"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 15 Mo",
+   "version": "0.9.1"
+  },
+  {
+   "id": "linssid",
+   "name": "LinSSID",
+   "category": "tools-security",
+   "tagline": "Scanner les réseaux Wi-Fi autour, avec un graphique des canaux occupés.",
+   "replaces": "",
+   "packages": [
+    "linssid"
+   ],
+   "licence": "GPL-3.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 320 Mo",
+   "version": "3.6"
+  },
+  {
+   "id": "arp-scan",
+   "name": "arp-scan",
+   "category": "tools-security",
+   "tagline": "Lister les appareils réellement connectés au réseau local.",
+   "replaces": "",
+   "packages": [
+    "arp-scan"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 20 Mo",
+   "version": "1.10.0"
+  },
+  {
+   "id": "netdiscover",
+   "name": "Netdiscover",
+   "category": "tools-security",
+   "tagline": "Découvrir les hôtes du réseau local, en mode actif ou passif.",
+   "replaces": "",
+   "packages": [
+    "netdiscover"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 20 Mo",
+   "version": "0.10"
+  },
+  {
+   "id": "macchanger",
+   "name": "MACchanger",
+   "category": "tools-security",
+   "tagline": "Changer l'adresse MAC d'une interface réseau.",
+   "replaces": "",
+   "packages": [
+    "macchanger"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 25 Mo",
+   "version": "1.7.0"
+  },
+  {
+   "id": "nettools",
+   "name": "dig, whois, traceroute",
+   "category": "tools-security",
+   "tagline": "Diagnostiquer un domaine ou une route : les trois commandes réseau de base.",
+   "replaces": "",
+   "packages": [
+    "dnsutils",
+    "whois",
+    "traceroute"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 70 Mo",
+   "version": "9.18.49"
+  },
+  {
+   "id": "tcpdump",
+   "name": "tcpdump",
+   "category": "tools-security",
+   "tagline": "Capturer le trafic en ligne de commande : léger et scriptable.",
+   "replaces": "",
+   "packages": [
+    "tcpdump"
+   ],
+   "licence": "BSD-3-Clause",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 35 Mo",
+   "version": "4.99.3"
+  },
+  {
+   "id": "audacity",
+   "name": "Audacity",
+   "category": "tools-media",
+   "tagline": "Enregistrer et monter de l'audio, nettoyer une voix.",
+   "replaces": "",
+   "packages": [
+    "audacity"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 320 Mo",
+   "version": "3.2.4"
+  },
+  {
+   "id": "handbrake",
+   "name": "HandBrake",
+   "category": "tools-media",
+   "tagline": "Convertir une vidéo en H.264/H.265 et réduire un fichier trop gros.",
+   "replaces": "",
+   "packages": [
+    "handbrake"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 490 Mo",
+   "version": "1.6.1"
+  },
+  {
+   "id": "ffmpeg",
+   "name": "FFmpeg",
+   "category": "tools-media",
+   "tagline": "Le couteau suisse audio/vidéo en ligne de commande.",
+   "replaces": "",
+   "packages": [
+    "ffmpeg"
+   ],
+   "licence": "LGPL-2.1",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 490 Mo",
+   "version": "5.1.9"
+  },
+  {
+   "id": "imagemagick",
+   "name": "ImageMagick",
+   "category": "tools-media",
+   "tagline": "Convertir, redimensionner et traiter des images par lot.",
+   "replaces": "",
+   "packages": [
+    "imagemagick"
+   ],
+   "licence": "Apache-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 120 Mo",
+   "version": "6.9.11.60"
+  },
+  {
+   "id": "blender",
+   "name": "Blender",
+   "category": "tools-media",
+   "tagline": "3D, animation et rendu. 64 bits uniquement.",
+   "replaces": "",
+   "packages": [
+    "blender"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64"
+   ],
+   "size": "≈ 1.0 Go",
+   "version": "3.4.1"
+  },
+  {
+   "id": "darktable",
+   "name": "Darktable",
+   "category": "tools-media",
+   "tagline": "Développer des photos RAW. 64 bits uniquement.",
+   "replaces": "",
+   "packages": [
+    "darktable"
+   ],
+   "licence": "GPL-3.0",
+   "arch": [
+    "amd64"
+   ],
+   "size": "≈ 380 Mo",
+   "version": "4.2.1"
+  },
+  {
+   "id": "keepassxc",
+   "name": "KeePassXC",
+   "category": "tools-system",
+   "tagline": "Coffre de mots de passe hors ligne, fichier .kdbx, compatible Windows.",
+   "replaces": "",
+   "packages": [
+    "keepassxc"
+   ],
+   "licence": "GPL-2.0/3.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 340 Mo",
+   "version": "2.7.4"
+  },
+  {
+   "id": "timeshift",
+   "name": "Timeshift",
+   "category": "tools-system",
+   "tagline": "Sauvegardes et retours en arrière du système (instantanés rsync).",
+   "replaces": "",
+   "packages": [
+    "timeshift"
+   ],
+   "licence": "GPL-3.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 320 Mo",
+   "version": "22.11.2"
+  },
+  {
+   "id": "gparted",
+   "name": "GParted",
+   "category": "tools-system",
+   "tagline": "Partitionner, formater et redimensionner un disque.",
+   "replaces": "",
+   "packages": [
+    "gparted"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 280 Mo",
+   "version": "1.3.1"
+  },
+  {
+   "id": "btop",
+   "name": "btop",
+   "category": "tools-system",
+   "tagline": "Moniteur système coloré : processeur, mémoire, réseau, disques.",
+   "replaces": "",
+   "packages": [
+    "btop"
+   ],
+   "licence": "Apache-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 15 Mo",
+   "version": "1.2.13"
+  },
+  {
+   "id": "bleachbit",
+   "name": "BleachBit",
+   "category": "tools-system",
+   "tagline": "Nettoyer caches et fichiers temporaires pour récupérer de l'espace.",
+   "replaces": "",
+   "packages": [
+    "bleachbit"
+   ],
+   "licence": "GPL-3.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 290 Mo",
+   "version": "4.4.2"
+  },
+  {
+   "id": "flatpak",
+   "name": "Flatpak",
+   "category": "tools-system",
+   "tagline": "Deuxième source d'applications, pour ce qui n'existe pas dans Debian.",
+   "replaces": "",
+   "packages": [
+    "flatpak"
+   ],
+   "licence": "LGPL-2.1",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 200 Mo",
+   "version": "1.14.10"
+  },
+  {
+   "id": "remmina",
+   "name": "Remmina",
+   "category": "tools-system",
+   "tagline": "Se connecter à un autre PC : RDP, VNC, SSH.",
+   "replaces": "",
+   "packages": [
+    "remmina"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 260 Mo",
+   "version": "1.4.29"
+  },
+  {
+   "id": "virtmanager",
+   "name": "Machines virtuelles",
+   "category": "tools-system",
+   "tagline": "virt-manager + QEMU : créer et lancer des machines virtuelles.",
+   "replaces": "",
+   "packages": [
+    "virt-manager",
+    "qemu-system-x86"
+   ],
+   "licence": "GPL-2.0",
+   "arch": [
+    "amd64",
+    "i386"
+   ],
+   "size": "≈ 450 Mo",
+   "version": "4.1.0"
+  },
+  {
+   "id": "ollama",
+   "name": "Ollama (IA locale)",
+   "category": "tools-system",
+   "tagline": "Faire tourner un modèle de langage sur la machine, sans cloud. Modèles téléchargés ensuite.",
+   "replaces": "",
+   "packages": [],
+   "licence": "MIT",
+   "setup": "ollama",
+   "size": "≈ 1 Go + modèles (2 à 5 Go chacun)",
+   "version": ""
   }
  ]
 }
