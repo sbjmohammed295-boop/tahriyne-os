@@ -1,1 +1,14 @@
-
+name: Tahriyne OS ISO
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .ci/build-and-publish.sh
+        env: {GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}"}
