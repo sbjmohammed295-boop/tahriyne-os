@@ -24,7 +24,7 @@ lb config noauto \
     --debian-installer live \
     --debian-installer-gui true \
     --image-name "tahriyne-os-lite-1.0-atlas-${ARCH}" \
-    --bootappend-live "boot=live components locales=fr_FR.UTF-8 keyboard-layouts=fr timezone=Africa/Casablanca username=user hostname=tahriyne-lite quiet splash" \
+    --bootappend-live "boot=live components locales=ar_MA.UTF-8 keyboard-layouts=fr,ara timezone=Africa/Casablanca username=user hostname=tahriyne-lite quiet splash" \
     --linux-flavours "$FLAVOUR" \
     --apt-indices false \
     --firmware-chroot true \
