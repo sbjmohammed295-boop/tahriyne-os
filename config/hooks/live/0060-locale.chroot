@@ -1,0 +1,69 @@
+#!/bin/sh
+# Tahriyne OS — Arabic by default, French and English kept as fallbacks.
+#
+# The desktop follows the locale on its own: XFCE and LXQt ship full Arabic
+# translations in Debian. Arabic glyphs come from fonts-noto-core (Noto Naskh
+# Arabic, Noto Sans Arabic, Noto Kufi Arabic), which every edition installs.
+#
+# Non-fatal on purpose: if the Arabic locale cannot be generated the image
+# still boots, in French, and says so in the marker file.
+set -u
+
+PRIMARY=ar_MA.UTF-8
+FALLBACKS="fr_FR.UTF-8 en_US.UTF-8"
+MARKER=/usr/share/tahriyne/locale-incomplete
+
+mkdir -p /usr/share/tahriyne
+rm -f "$MARKER"
+
+ensure_gen() {
+    l="$1"
+    [ -f /etc/locale.gen ] || return 0
+    if grep -qE "^[#[:space:]]*${l}[[:space:]]" /etc/locale.gen; then
+        sed -i -E "s|^[#[:space:]]*(${l}[[:space:]])|\1|" /etc/locale.gen
+    else
+        printf '%s UTF-8\n' "$l" >> /etc/locale.gen
+    fi
+}
+
+for l in $PRIMARY $FALLBACKS; do ensure_gen "$l"; done
+
+LOCALE_OK=1
+if command -v locale-gen >/dev/null 2>&1; then
+    locale-gen >/dev/null 2>&1 || LOCALE_OK=0
+else
+    LOCALE_OK=0
+fi
+
+LANG_SET="$PRIMARY"
+LANGUAGE_SET="ar:fr:en"
+if [ "$LOCALE_OK" = 0 ] || ! locale -a 2>/dev/null | grep -qix 'ar_MA.utf8'; then
+    LANG_SET="fr_FR.UTF-8"
+    LANGUAGE_SET="fr:ar:en"
+    printf 'The Arabic locale (ar_MA.UTF-8) could not be generated in this image.\nThe desktop therefore starts in French.\nRun "dpkg-reconfigure locales" and pick ar_MA.UTF-8 to switch.\n' > "$MARKER"
+fi
+
+mkdir -p /etc/default
+cat > /etc/default/locale <<EOF
+LANG=$LANG_SET
+LANGUAGE=$LANGUAGE_SET
+EOF
+
+# lightdm starts both the greeter and the session: give it the same environment
+mkdir -p /etc/systemd/system/lightdm.service.d
+cat > /etc/systemd/system/lightdm.service.d/locale.conf <<EOF
+[Service]
+Environment="LANG=$LANG_SET"
+Environment="LANGUAGE=$LANGUAGE_SET"
+EOF
+
+# console keyboard: French AZERTY first, Arabic second
+if [ -f /etc/default/keyboard ]; then
+    sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="fr,ara"/' /etc/default/keyboard || true
+fi
+
+# build the font cache now, so Arabic renders at first boot and not a minute later
+fc-cache -f >/dev/null 2>&1 || true
+
+echo "I: locale set to $LANG_SET ($LANGUAGE_SET)"
+exit 0
