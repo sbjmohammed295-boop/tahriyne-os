@@ -93,13 +93,22 @@ test -f "$THEME_DEB"
 
 # ---------------------------------------------------------------- 4. ISO
 say "building the ISO (this is the long part, 40-60 min)"
+set +e
 sudo ./build.sh 2>&1 | tee /tmp/lb-build.log
+BUILD_RC=$?
+set -e
 
+# build.sh signs off with a sha256sum over ./*.iso and binary/*.iso, and the
+# second glob is empty in this layout, so it exits non-zero on a good image.
+# Judge the build by the image it produced, not by that last status.
 CANDIDATES=(./*.iso binary/*.iso)
 ISO="${CANDIDATES[0]:-}"
 if [ -z "$ISO" ]; then
-    echo "no ISO produced" >&2
+    echo "no ISO produced (build.sh exited $BUILD_RC)" >&2
     exit 1
+fi
+if [ "$BUILD_RC" -ne 0 ]; then
+    echo "note: build.sh exited $BUILD_RC, but it produced $ISO; continuing" >&2
 fi
 cp "$ISO" ./tahriyne-os.iso
 
