@@ -10,3 +10,7 @@ chroot.*
 cache/
 config/binary config/chroot config/common config/bootstrap config/source config/*.list.binary
 live-build.log
+
+# python bytecode
+__pycache__/
+*.pyc

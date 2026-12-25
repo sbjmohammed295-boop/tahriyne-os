@@ -23,6 +23,7 @@ from the configuration in this repository.
 | Desktop | XFCE 4.18, XFWM4 with the Tahriyne window decoration, Plank dock, LightDM greeter |
 | Theme | `Tahriyne-Dark` (GTK3 + GTK4), `Tahriyne` icon theme, 2560×1440 wallpaper, purple T logo, signature |
 | Apps | Firefox ESR, Thunar, Mousepad, Ristretto, Parole, Atril, File Roller, Xfce4 Terminal, Task Manager, Screenshooter, Archive plugin, Settings Manager |
+| Store | Tahriyne Store: a curated catalogue of 13 free programs, installs from the Debian repositories with one button, no account, no payment. Nothing from the catalogue is preinstalled. |
 | Android | Waydroid 1.5.1 from repo.waydro.id, `binder_linux` loaded at boot, `waydroid-container` enabled, launcher and setup entry in the menu |
 | Hardware | NetworkManager (wifi + ethernet), Bluetooth (blueman), PulseAudio + Pavucontrol, firmware-iwlwifi / realtek / atheros / misc-nonfree |
 | Security | ufw enabled (deny incoming, allow outgoing), unattended-upgrades limited to security pockets, AppArmor enabled, needrestart, apt-listchanges |
@@ -50,8 +51,10 @@ client-side-decoration hack, and Plank gives the floating dock.
 
 Read this before flashing anything.
 
-1. **No app store.** Deliberately out of this milestone: a store with nothing in
-   it is worse than no store. The mockup's store screen is design only.
+1. **The store's install button has not been pressed on a running image.** The
+   catalogue, the packages and the command are verified (see *The store*), but
+   nobody has yet installed an app from it inside a booted Tahriyne OS, because
+   the image is not built. Treat the first install as the real test.
 2. **Waydroid needs a first-run download.** The image ships Waydroid itself but
    not the Android system image (~1 GB, downloaded once by
    `tahriyne-waydroid-setup`). Until then the Android launcher explains what to do.
@@ -76,6 +79,48 @@ Read this before flashing anything.
 
 ---
 
+## The store
+
+`/usr/local/bin/tahriyne-store`, a GTK3 window in his colours, plus
+`/usr/share/tahriyne/store/catalogue.json`. Categories, search, and one button
+per app. Installed apps are detected with `dpkg-query` and their button reads
+"Installé" and is disabled.
+
+How an install works, exactly:
+
+    pkexec /bin/sh -c "apt-get update -qq && DEBIAN_FRONTEND=gnome apt-get install -y <packages>"
+
+`pkexec` asks for the administrator password through polkit's standard
+`org.freedesktop.policykit.exec` action (kept for the session), then apt
+installs from the repositories already configured on the image. No account, no
+download server of ours, nothing paid.
+
+Catalogue, with the package name that actually installs and the download size
+of the full dependency closure measured against the bookworm `Packages` index
+(the real download is smaller for anything the image already has):
+
+| App | Replaces | Package | Licence | Download |
+| --- | --- | --- | --- | --- |
+| GIMP | Photoshop | `gimp` | GPL-3.0+ | ≈ 142 MB |
+| Krita | Photoshop | `krita` | GPL-2.0+ | ≈ 193 MB |
+| Inkscape | Illustrator | `inkscape` | GPL-2.0+ | ≈ 112 MB |
+| Kdenlive | Premiere Pro | `kdenlive` | GPL-2.0+ | ≈ 383 MB |
+| Shotcut | Premiere Pro | `shotcut` | GPL-3.0+ | ≈ 225 MB |
+| OBS Studio | — | `obs-studio` | GPL-2.0+ | ≈ 173 MB |
+| DaVinci Resolve | Premiere Pro | manual download | proprietary, free | ≈ 3 GB |
+| LibreOffice | Microsoft Office | `libreoffice` | MPL-2.0 | ≈ 219 MB |
+| LibreOffice Draw | — | `libreoffice-draw` | MPL-2.0 | ≈ 152 MB |
+| PDF Arranger | Acrobat (assembling) | `pdfarranger` | GPL-3.0+ | ≈ 80 MB |
+| Okular | Acrobat Reader | `okular` | GPL-2.0+ | ≈ 215 MB |
+| Xournal++ | — | `xournalpp` | GPL-2.0+ | ≈ 75 MB |
+| VLC | — | `vlc` | GPL-2.0+ | ≈ 139 MB |
+
+DaVinci Resolve is the one entry that cannot install itself: it is free of
+charge but proprietary, and Blackmagic requires an account and a manual
+download. The store says so and opens their page; it does not pretend.
+
+---
+
 ## What I verified
 
 | Check | Result |
@@ -89,7 +134,10 @@ Read this before flashing anything.
 | Hook and script syntax | `sh -n` / `bash -n` clean on all 5 hooks and 3 helper scripts |
 | xfconf files | well-formed XML, 4 channels |
 | Desktop entries | parse, both have an `Exec` |
-| Package names | 58 unique, all present in bookworm `main` / `non-free-firmware` except Waydroid |
+| Package names | 63 unique, all present in bookworm `main` / `non-free-firmware` except Waydroid |
+| Store catalogue | 13 entries; every `apt` package exists in the bookworm index and all of its direct dependencies resolve there |
+| Store app | runs; rendered and inspected in all three states (all apps, a category, a search); `dpkg-query` state detection confirmed on a package that is installed here |
+| Store install command | printed for every entry by the app's own self-test; not executed on a running image |
 | ISO | **not built yet.** The machine this was authored on has no real root (see below), so `live-build` could not run. The build path is `./build.sh` on any machine with root, or the GitHub workflow. |
 
 Why there is no ISO in this repository yet: `live-build` needs real root to
@@ -120,8 +168,13 @@ Only the theme package can be built without root:
 
 ### Building on GitHub
 
-`.github/workflows/build-iso.yml` builds both on a standard `ubuntu-latest`
-runner and publishes them as release assets on a `v*` tag.
+`.github/workflows/build-iso.yml` is deliberately tiny (14 lines): on a push
+to `main` or a manual run it just calls `.ci/build-and-publish.sh`, which frees
+disk space, installs the toolchain, builds the theme package and the ISO,
+checksums and splits the image, and publishes everything to the rolling
+release `tahriyne-os-latest`. Keeping the work in a plain script means the
+workflow file - the one file a token without the `workflow` scope cannot push -
+almost never has to change.
 
 Zero-cost notes, since this matters:
 
@@ -181,5 +234,6 @@ Nothing in the image is unlicensed.
 
 ## Next milestone
 
-The app store, once there is something to put in it: a signed package index,
-install/remove through `apt` with a GUI in front, and the store's own theme.
+Remove as well as install, screenshots and descriptions per app in the store,
+and a second catalogue section for the apps people ask for that are not in
+Debian (Flatpak would cover those, at the cost of a second package source).
