@@ -28,6 +28,7 @@ lb config noauto \
     --linux-flavours "$FLAVOUR" \
     --apt-indices false \
     --firmware-chroot true \
+    --firmware-binary false \
     --checksums sha256 \
     --updates true \
     --security true \
