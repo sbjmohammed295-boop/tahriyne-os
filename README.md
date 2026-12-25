@@ -1,8 +1,9 @@
 # Tahriyne OS 1.0 « Atlas »
 
 A Debian bookworm live system with a dark, purple-accented desktop, the
-Tahriyne theme, a store that installs free programs with one button, and, in
-the full edition, Android apps through Waydroid. Built with `live-build` from
+Tahriyne theme, an Arabic-first interface, a store that installs 53 free
+programs and tools with one button, and, in the full edition, Android apps
+through Waydroid. Built with `live-build` from
 the configuration in this repository, and published as three bootable images.
 
 Two editions, three images:
@@ -18,8 +19,8 @@ Two editions, three images:
 | Edition | File | Size | Release |
 | --- | --- | --- | --- |
 | Full | `tahriyne-os.iso` | 1,849,540,608 bytes (1.72 GiB) | [tahriyne-os-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-latest) |
-| Lite 64-bit | `tahriyne-os-lite-1.0-atlas-amd64.iso` | {{LITE_AMD64_SIZE}} | [tahriyne-os-lite-amd64-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-lite-amd64-latest) |
-| Lite 32-bit | `tahriyne-os-lite-1.0-atlas-i386.iso` | {{LITE_I386_SIZE}} | [tahriyne-os-lite-i386-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-lite-i386-latest) |
+| Lite 64-bit | `tahriyne-os-lite-1.0-atlas-amd64.iso` | 1,716,240,384 bytes (1.60 GiB) | [tahriyne-os-lite-amd64-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-lite-amd64-latest) |
+| Lite 32-bit | `tahriyne-os-lite-1.0-atlas-i386.iso` | 1,543,503,872 bytes (1.44 GiB) | [tahriyne-os-lite-i386-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-lite-i386-latest) |
 
 Every release carries a `SHA256SUMS` file next to the image. Check the download
 before writing it to a stick:
@@ -44,7 +45,7 @@ The theme, in its four variants - Dark is the default:
 | **Hacker** | **Cinematic** |
 | ![Hacker theme](docs/previews/theme-hacker.png) | ![Cinematic theme](docs/previews/theme-cinematic.png) |
 
-The store, 13 free programs, one button each, no account and no payment:
+The store, 53 free programs and tools, one button each, no account and no payment:
 
 | All programs | Search |
 | --- | --- |
@@ -74,11 +75,11 @@ The store, 13 free programs, one button each, no account and no payment:
 | Desktop | XFCE 4.18, XFWM4 with the Tahriyne window decoration, Plank dock, LightDM greeter |
 | Theme | `Tahriyne-Dark` (GTK3 + GTK4), `Tahriyne` icon theme, 2560×1440 wallpaper, purple T logo, signature |
 | Apps | Firefox ESR, Thunar, Mousepad, Ristretto, Parole, Atril, File Roller, Xfce4 Terminal, Task Manager, Screenshooter, Archive plugin, Settings Manager |
-| Store | Tahriyne Store: a curated catalogue of 13 free programs, installs from the Debian repositories with one button, no account, no payment. Nothing from the catalogue is preinstalled. |
+| Store | Tahriyne Store: a curated catalogue of 53 free programs and tools (an "أدوات" section covers communication, VPN, development, security, editing), installed from the Debian repositories with one button, no account, no payment. Nothing from the catalogue is preinstalled. |
 | Android | Waydroid from repo.waydro.id (whatever the archive currently publishes; 1.6.3 at the time of writing), `binder_linux` loaded at boot, `waydroid-container` enabled, launcher and setup entry in the menu. `waydroid-sensors` is deliberately not installed: it needs `libsensorfw-qt5-plugins`, which bookworm does not have, and it would fail the whole transaction. |
 | Hardware | NetworkManager (wifi + ethernet), Bluetooth (blueman), PulseAudio + Pavucontrol, firmware-iwlwifi / realtek / atheros / misc-nonfree |
 | Security | ufw enabled (deny incoming, allow outgoing), unattended-upgrades limited to security pockets, AppArmor enabled, needrestart, apt-listchanges |
-| Locale | French UI and French keyboard by default, Africa/Casablanca timezone, Arabic and Noto fonts installed |
+| Locale | Arabic UI by default (ar_MA.UTF-8, French and English as fallbacks), French AZERTY keyboard with Arabic as second layout, Africa/Casablanca timezone, Arabic and Noto fonts installed |
 | Installer | Debian installer (graphical) on the ISO, which offers full-disk encryption (LUKS) during partitioning |
 
 ### Why XFCE and not GNOME
@@ -101,10 +102,10 @@ and Plank gives the floating dock.
 | Layer | Contents |
 | --- | --- |
 | Base | Debian 12 bookworm, live, hybrid BIOS+UEFI; amd64 kernel on amd64, 686 (non-PAE) kernel on i386 |
-| Desktop | LXQt 1.2 with Openbox, LightDM greeter |
+| Desktop | LXQt 1.2 with Openbox, LightDM greeter, Arabic interface by default |
 | Theme | Tahriyne-Dark for GTK apps, the same palette for Qt through qt5ct, an Openbox decoration in the same colours, the wallpaper and logo |
 | Apps | Firefox ESR, PCManFM-Qt, QTerminal, FeatherPad, LXImage-Qt, qpdfview, mpv, Xarchiver |
-| Store | The same Tahriyne Store (GTK3), 13 free programs, one-button install |
+| Store | The same Tahriyne Store (GTK3), 53 free programs and tools, one-button install |
 | Hardware | NetworkManager + nm-tray, Blueman, PulseAudio + Pavucontrol, the same firmware set as the full edition |
 | Security | ufw (deny in, allow out), unattended security upgrades, AppArmor, needrestart, apt-listchanges |
 | Not included | Waydroid (Android), the XFCE stack, `fonts-noto-extra` |
@@ -152,8 +153,8 @@ Read this before flashing anything.
 ## The store
 
 `/usr/local/bin/tahriyne-store`, a GTK3 window in his colours, plus
-`/usr/share/tahriyne/store/catalogue.json`. Categories, search, and one button
-per app. Installed apps are detected with `dpkg-query` and their button reads
+`/usr/share/tahriyne/store/catalogue.json`. Arabic interface laid out right to
+left, categories, search, and one button per app. Installed apps are detected with `dpkg-query` and their button reads
 "Installé" and is disabled.
 
 How an install works, exactly:
@@ -206,10 +207,10 @@ download. The store says so and opens their page; it does not pretend.
 | Dock launchers | all nine point at desktop files that exist in the actual bookworm packages (XFCE 4.18 renamed four of them to `org.xfce.*`) |
 | Waydroid hook failure paths | key download failure, wrong fingerprint and a failed `apt-get install` each leave a marker, remove the dead entries and exit 0 |
 | ISO rename hook | driven the way live-build runs it (cwd = `binary/`) in five cases: renames where it can, warns where it cannot, exits 0 every time |
-| Store catalogue | 13 entries; every `apt` package exists in the bookworm index and all of its direct dependencies resolve there |
+| Store catalogue | 53 entries; every `apt` package exists in the bookworm index and all of its direct dependencies resolve there, on amd64 and i386 |
 | Store app | runs; rendered and inspected in all three states (all apps, a category, a search) |
 | Full image | built and published by CI: 1,849,540,608 bytes, booted by nobody |
-| Lite images | built and published by CI: amd64 {{LITE_AMD64_BYTES}} bytes, i386 {{LITE_I386_BYTES}} bytes, booted by nobody |
+| Lite images | built and published by CI: amd64 1,716,240,384 bytes, i386 1,543,503,872 bytes, booted by nobody |
 
 The images are built on GitHub runners by `.ci/build-and-publish.sh` and
 `.ci/build-and-publish-lite.sh`, which pin live-build to Debian bookworm's
