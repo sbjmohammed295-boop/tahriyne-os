@@ -285,6 +285,11 @@ class Store(Gtk.Window):
             icon.set_pixel_size(40)
         else:
             icon = tile_widget(app["name"], 40, 17)
+        # The icon leads the card: it is the first child, so in RTL it sits at
+        # the right edge, and it is aligned to the title line instead of being
+        # centred across a title+badge block (which made it look like it sat
+        # between the title and the description).
+        icon.set_valign(Gtk.Align.START)
         head.pack_start(icon, False, False, 0)
 
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
