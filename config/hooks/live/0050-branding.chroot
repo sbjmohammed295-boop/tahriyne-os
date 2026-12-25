@@ -1,12 +1,10 @@
 #!/bin/sh
-# Tahriyne OS — identity files.
-# ID stays "debian" on purpose: apt, security tooling and derivative checks
-# look at it, and this image really is Debian bookworm underneath.
+# Tahriyne OS Lite — identity files.
 set -e
 
 cat > /etc/os-release <<'OSR'
-PRETTY_NAME="Tahriyne OS 1.0 (Atlas)"
-NAME="Tahriyne OS"
+PRETTY_NAME="Tahriyne OS Lite 1.0 (Atlas)"
+NAME="Tahriyne OS Lite"
 VERSION_ID="1.0"
 VERSION="1.0 (Atlas)"
 VERSION_CODENAME=bookworm
@@ -22,12 +20,12 @@ cat > /etc/lsb-release <<'LSB'
 DISTRIB_ID=Tahriyne
 DISTRIB_RELEASE=1.0
 DISTRIB_CODENAME=atlas
-DISTRIB_DESCRIPTION="Tahriyne OS 1.0 (Atlas)"
+DISTRIB_DESCRIPTION="Tahriyne OS Lite 1.0 (Atlas)"
 LSB
 
 cat > /etc/issue <<'ISSUE'
 
-   Tahriyne OS 1.0 (Atlas)  ·  \n  \l
+   Tahriyne OS Lite 1.0 (Atlas)  ·  \n  \l
 
 ISSUE
 
@@ -35,18 +33,17 @@ cp /etc/issue /etc/issue.net
 
 cat > /etc/motd <<'MOTD'
 
-  Tahriyne OS 1.0 « Atlas »
-  Debian bookworm underneath. mises à jour de sécurité automatiques.
-  Android : Waydroid (menu Applications, ou « tahriyne-waydroid-init »).
+  Tahriyne OS Lite 1.0 « Atlas »
+  Debian bookworm, LXQt. Édition légère pour machines anciennes.
+  Mises à jour de sécurité automatiques. Android : voir la version complète.
 
 MOTD
 
-echo tahriyne > /etc/hostname
+echo tahriyne-lite > /etc/hostname
 if ! grep -q '^127\.0\.1\.1' /etc/hosts; then
-    printf '127.0.1.1\ttahriyne\n' >> /etc/hosts
+    printf '127.0.1.1\ttahriyne-lite\n' >> /etc/hosts
 fi
 
-# Terminal title + prompt colour so the shell matches the theme.
 cat > /etc/profile.d/tahriyne-prompt.sh <<'PROMPT'
 PS1='\[\e[38;5;141m\]\u@\h\[\e[0m\]:\[\e[38;5;111m\]\w\[\e[0m\]\$ '
 PROMPT

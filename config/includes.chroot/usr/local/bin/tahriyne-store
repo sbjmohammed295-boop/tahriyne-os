@@ -352,9 +352,9 @@ class Store(Gtk.Window):
         return win, buffer, label
 
     def _run_apt(self, app, packages):
+        argv = install_argv(packages.split())
         win, buffer, label = self._log_window(app)
         label.set_text(f"Installation de {app['name']}…")
-        argv = install_argv(packages.split())
 
         def append(text):
             end = buffer.get_end_iter()

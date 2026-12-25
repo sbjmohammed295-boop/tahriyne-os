@@ -1,205 +1,28 @@
 #!/bin/bash
-# Build the Tahriyne OS ISO on a GitHub runner and publish it as a release.
+# Entry point for the workflow that is already registered in this repository.
 #
-# Everything lives here so the workflow file itself stays a dozen lines: the
-# workflow file has to be pasted by hand once (the token cannot push workflow
-# files), a plain script can be pushed normally.
-#
-# Needs: root via sudo, ~12 GB free disk, network, and GH_TOKEN with
-# contents:write (the workflow passes secrets.GITHUB_TOKEN).
-#
-# What it does:
-#   1. frees the disk space the runner image wastes
-#   2. installs live-build and the ISO toolchain
-#   3. builds tahriyne-theme_1.0_all.deb from this tree
-#   4. runs ./build.sh (live-build: bookworm chroot, squashfs, hybrid ISO)
-#   5. checksums the image, splits it at 1900 MB for the 2 GiB asset limit
-#   6. publishes image parts + SHA256SUMS + theme .deb to a GitHub release
-#
-# Release target: the rolling tag `tahriyne-os-latest`, replaced on every run.
-# If it is ever run from a v* tag, it publishes to that tag instead.
+# The Lite edition normally builds through .github/workflows/build-lite.yml,
+# which cannot be pushed (this token has no workflow scope). Until that file
+# exists on this branch, .github/workflows/build-iso.yml is dispatched against
+# the lite ref, and it runs this path. So this file only delegates: it builds
+# the Lite tree for one architecture and publishes to
+# tahriyne-os-lite-<arch>-latest. It never touches the full edition's release.
 set -euo pipefail
 
-REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-cd "$REPO_ROOT"
-shopt -s nullglob
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-TAG_DEFAULT="tahriyne-os-latest"
-SPLIT_BYTES=1900M
-SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/null}"
-
-say() { printf '\n=== %s ===\n' "$*"; }
-
-# ---------------------------------------------------------------- 1. disk
-say "freeing disk space"
-sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost 2>/dev/null || true
-sudo apt-get clean
-df -h /
-
-# ---------------------------------------------------------------- 2. tools
-# The runner is Ubuntu, and its own live-build is a different generation with
-# different options: 3.0~a57 rejected --image-name and --updates on the first
-# real run. auto/config is written against Debian bookworm's 20230502, so that
-# package is installed from deb.debian.org and the version is asserted before
-# anything is built.
-say "installing the ISO toolchain"
-export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
-APT_OPTS=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
-sudo -E apt-get "${APT_OPTS[@]}" update
-sudo -E apt-get "${APT_OPTS[@]}" install --no-install-recommends \
-    debootstrap xorriso squashfs-tools \
-    isolinux syslinux-common syslinux-efi syslinux \
-    grub-pc-bin grub-efi-amd64-bin mtools dosfstools rsync cpio zstd \
-    fakeroot ca-certificates curl xz-utils
-
-say "installing Debian bookworm's live-build 20230502"
-IDX=/tmp/bookworm-Packages
-curl -fsSL --retry 3 http://deb.debian.org/debian/dists/bookworm/main/binary-amd64/Packages.xz \
-    | xz -dc > "$IDX"
-debian_url() {
-    awk -v p="$1" '$1=="Package:" && $2==p {f=1} f && $1=="Filename:" {print $2; exit}' "$IDX"
-}
-for pkg in live-build debian-archive-keyring; do
-    path=$(debian_url "$pkg")
-    if [ -z "$path" ]; then
-        echo "cannot find $pkg in the bookworm index" >&2
-        exit 1
-    fi
-    echo "  $pkg -> $path"
-    curl -fsSL --retry 3 -O "http://deb.debian.org/debian/$path"
-done
-# debian-archive-keyring matters: debootstrap verifies the bookworm Release
-# with it, and an Ubuntu runner does not ship it.
-sudo dpkg -i ./live-build_*_all.deb ./debian-archive-keyring_*_all.deb \
-    || sudo -E apt-get "${APT_OPTS[@]}" -f install
-
-LB_GOT=$(lb --version 2>&1 | head -1)
-echo "lb --version: $LB_GOT"
-case "$LB_GOT" in
-    *20230502*) ;;
-    *)
-        echo "ERROR: live-build is '$LB_GOT' but auto/config needs Debian bookworm's 20230502." >&2
-        echo "       The runner's own live-build does not understand --image-name / --updates." >&2
-        exit 1
-        ;;
-esac
-
-# ---------------------------------------------------------------- 3. theme
-say "building the theme package"
-bash packaging/build-theme-deb.sh
-THEME_DEB=$(ls dist/tahriyne-theme_*_all.deb | head -1)
-test -f "$THEME_DEB"
-
-# ---------------------------------------------------------------- 4. ISO
-say "building the ISO (this is the long part, 40-60 min)"
-set +e
-sudo ./build.sh 2>&1 | tee /tmp/lb-build.log
-BUILD_RC=$?
-set -e
-
-# build.sh signs off with a sha256sum over ./*.iso and binary/*.iso, and the
-# second glob is empty in this layout, so it exits non-zero on a good image.
-# Judge the build by the image it produced, not by that last status.
-CANDIDATES=(./*.iso binary/*.iso)
-ISO="${CANDIDATES[0]:-}"
-if [ -z "$ISO" ]; then
-    echo "no ISO produced (build.sh exited $BUILD_RC)" >&2
+# Guard: this entry point exists for the lite branch only. If the checkout is
+# not the Lite tree (say the workflow ran against main), stop before building
+# or publishing anything.
+if ! grep -qi 'Tahriyne OS Lite' auto/config 2>/dev/null; then
+    echo "ERROR: auto/config is not the Lite tree; refusing to build or publish." >&2
     exit 1
 fi
-if [ "$BUILD_RC" -ne 0 ]; then
-    echo "note: build.sh exited $BUILD_RC, but it produced $ISO; continuing" >&2
-fi
-cp "$ISO" ./tahriyne-os.iso
-
-# ---------------------------------------------------------------- 5. checksum + split
-say "checksumming and splitting"
-SPLIT=0
-if [ "$(stat -c %s tahriyne-os.iso)" -gt 2000000000 ]; then
-    split -b "$SPLIT_BYTES" -d -a 1 tahriyne-os.iso tahriyne-os.iso.part
-    SPLIT=1
-fi
-SUM_TARGETS=(tahriyne-os.iso tahriyne-os.iso.part*)
-sha256sum "${SUM_TARGETS[@]}" | tee SHA256SUMS
-
-PARTS=0
-if [ "$SPLIT" = "1" ]; then
-    PARTS=$(ls tahriyne-os.iso.part* | wc -l)
-fi
-{
-    echo "### $(du -h tahriyne-os.iso | cut -f1) ISO, ${PARTS} part(s)"
-    echo '```'
-    cat SHA256SUMS
-    echo '```'
-} >> "$SUMMARY"
-
-# filesystem inspection, so the log shows the image is what we think it is
-file tahriyne-os.iso || true
-xorriso -indev tahriyne-os.iso -report_el_torito plain 2>&1 | head -20 || true
-isoinfo -i tahriyne-os.iso -f 2>/dev/null | grep -E 'live/(vmlinuz|initrd)' || true
-
-# ---------------------------------------------------------------- 6. publish
-say "publishing"
-if [ -z "${GH_TOKEN:-}" ]; then
-    echo "GH_TOKEN is not set; the image is built but not published" >&2
+if [ ! -f .ci/build-and-publish-lite.sh ]; then
+    echo "ERROR: .ci/build-and-publish-lite.sh is missing; refusing to run." >&2
     exit 1
 fi
-if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
-    TAG="${GITHUB_REF_NAME}"
-    TITLE="Tahriyne OS ${GITHUB_REF_NAME}"
-    ROLLING=0
-else
-    TAG="$TAG_DEFAULT"
-    TITLE="Tahriyne OS — dernière compilation ($(date -u '+%Y-%m-%d %H:%M UTC'))"
-    ROLLING=1
-fi
 
-ASSETS=(SHA256SUMS "$THEME_DEB")
-if [ "$SPLIT" = "1" ]; then
-    ASSETS+=(tahriyne-os.iso.part*)
-else
-    ASSETS+=(tahriyne-os.iso)
-fi
-
-# A rolling release is replaced wholesale, so an older build with more parts
-# cannot leave stale parts beside the new one.
-if [ "$ROLLING" = "1" ]; then
-    gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
-fi
-
-cat > /tmp/release-notes.md <<NOTES
-Tahriyne OS — Debian bookworm live image, XFCE desktop.
-
-Built automatically from \`${GITHUB_SHA:-local}\` on $(date -u '+%Y-%m-%d %H:%M UTC').
-What is inside: \`README.md\` in the repository.
-
-Verify, then flash to a USB stick (8 GB or more):
-
-    sha256sum -c SHA256SUMS
-    sudo dd if=tahriyne-os.iso of=/dev/sdX bs=4M status=progress oflag=sync
-
-If the image was published in parts (\`tahriyne-os.iso.part0\`, \`.part1\`, …),
-reassemble it first:
-
-    cat tahriyne-os.iso.part* > tahriyne-os.iso
-    sha256sum -c SHA256SUMS
-
-Or open the ISO in balenaEtcher / Rufus (DD mode). Writing to a stick erases it.
-NOTES
-
-CREATE_ARGS=(--title "$TITLE" --notes-file /tmp/release-notes.md)
-if [ "$ROLLING" = "1" ]; then
-    CREATE_ARGS+=(--prerelease)
-fi
-
-gh release create "$TAG" "${CREATE_ARGS[@]}" || true
-gh release upload "$TAG" "${ASSETS[@]}" --clobber
-
-{
-    echo "### Published"
-    echo "- release: $TAG"
-    echo "- assets: ${ASSETS[*]}"
-    gh release view "$TAG" --json url -q .url || true
-} >> "$SUMMARY"
-
-say "done"
+export LB_ARCH="${LB_ARCH:-amd64}"
+echo "I: lite entry point, arch $LB_ARCH, ref ${GITHUB_REF:-local}, sha ${GITHUB_SHA:-local}"
+exec bash .ci/build-and-publish-lite.sh

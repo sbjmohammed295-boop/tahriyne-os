@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tahriyne OS — finish the theme install.
+# Tahriyne OS Lite — apply the theme to GTK, Qt and Openbox.
 set -e
 
 if [ -d /usr/share/icons/Tahriyne ]; then
@@ -10,17 +10,60 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications 2>/dev/null || true
 fi
 
-# Plank needs its launchers to point at desktop files that exist. The path in
-# the file is already absolute; do not prefix it again.
-for f in /etc/skel/.config/plank/dock1/launchers/*.dockitem; do
-    [ -e "$f" ] || continue
-    target=$(sed -n 's/^Launcher=file:\/\///p' "$f")
-    if [ -n "$target" ] && [ ! -e "$target" ]; then
-        echo "warning: plank launcher $f points at missing $target" >&2
-    fi
-done
+# GTK apps (Firefox, the store, file dialogs) read this.
+cat > /etc/gtk-3.0/settings.ini <<'GTK'
+[Settings]
+gtk-theme-name=Tahriyne-Dark
+gtk-icon-theme-name=Tahriyne
+gtk-font-name=Inter 10
+gtk-application-prefer-dark-theme=1
+GTK
 
-# Session default: XFCE.
-update-alternatives --set x-session-manager /usr/bin/xfce4-session >/dev/null 2>&1 || true
+# Qt apps follow qt5ct, with the same palette as the GTK theme.
+mkdir -p /etc/xdg/qt5ct
+cat > /etc/xdg/qt5ct/qt5ct.conf <<'QT'
+[Appearance]
+style=gtk2
+icon_theme=Tahriyne
+standard_dialogs=default
+
+[Fonts]
+general="Inter,10,-1,5,50,0,0,0,0,0"
+QT
+
+# Openbox draws the window frames in this edition; give it the same colours.
+mkdir -p /usr/share/themes/Tahriyne-Lite/openbox-3
+cat > /usr/share/themes/Tahriyne-Lite/openbox-3/themerc <<'OB'
+# Tahriyne Lite — Openbox decoration
+border.width: 1
+padding.width: 8
+padding.height: 6
+window.handle.width: 0
+window.client.padding.width: 0
+
+window.active.title.bg: flat solid
+window.active.title.bg.color: #1e1829
+window.active.label.text.color: #efe9f7
+window.active.border.color: #2c2539
+window.active.button.unpressed.bg: flat solid
+window.active.button.unpressed.bg.color: #1e1829
+window.active.button.hover.bg.color: #7c3aed
+
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #171320
+window.inactive.label.text.color: #8b84a0
+window.inactive.border.color: #221c2d
+
+window.label.text.justify: center
+border.color: #2c2539
+menu.items.bg: flat solid
+menu.items.bg.color: #1a1526
+menu.items.text.color: #efe9f7
+menu.items.active.bg.color: #7c3aed
+menu.items.active.text.color: #ffffff
+menu.separator.color: #2c2539
+OB
+
+update-alternatives --set x-session-manager /usr/bin/lxqt-session >/dev/null 2>&1 || true
 
 exit 0
