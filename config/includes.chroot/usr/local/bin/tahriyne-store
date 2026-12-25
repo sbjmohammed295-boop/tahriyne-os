@@ -3,6 +3,7 @@
 # No account, no telemetry, no paid entries: every package comes from Debian.
 import json
 import os
+import re
 import subprocess
 import threading
 
@@ -47,7 +48,33 @@ button.manual { background-image: none; background-color: rgba(167,139,250,0.14)
 entry.search { background-image: none; background-color: #221c33; color: #eae6f4;
                border: 1px solid rgba(255,255,255,0.09); border-radius: 9px; padding: 6px 10px; }
 .log { background-color: #120f1b; color: #cdc6dd; font-family: "JetBrains Mono", monospace; font-size: 11px; }
+.log text { background-color: #120f1b; color: #cdc6dd; }
+.progress text { color: #f7f5fc; font-size: 10px; }
+.progress trough { background-color: rgba(255,255,255,0.07); border-radius: 5px; min-height: 9px; }
+.progress progress { background-color: #7c3aed; border-radius: 5px; min-height: 9px; }
+button.remove { background-image: none; background-color: rgba(255,255,255,0.05); color: #e6b9c3;
+                border: 1px solid rgba(230,120,150,0.35); border-radius: 8px; padding: 5px 14px; font-size: 12px; }
+button.remove:hover { background-color: rgba(230,120,150,0.15); }
+button.install:disabled { background-color: rgba(255,255,255,0.06); color: #7c7391; }
+.badge.warn { background-color: rgba(240,180,90,0.15); color: #f2c98f; }
 """
+
+# ---------------------------------------------------------------- system facts
+# One place that knows what this machine is and where the tools keep their state.
+TOOL_STATE = os.environ.get("TAHRIYNE_TOOL_STATE", "/var/lib/tahriyne/tools")
+TOOL_SETUP = os.environ.get("TAHRIYNE_TOOL_SETUP", "/usr/local/bin/tahriyne-tool-setup")
+
+
+def current_arch():
+    try:
+        out = subprocess.run(["dpkg", "--print-architecture"], capture_output=True,
+                             text=True, timeout=5).stdout.strip()
+        return out or "amd64"
+    except (FileNotFoundError, subprocess.SubprocessError):
+        return "amd64"
+
+
+ARCH = os.environ.get("TAHRIYNE_ARCH") or current_arch()
 
 
 def load_catalogue():
@@ -82,6 +109,27 @@ def is_installed(packages):
     return True
 
 
+def tool_installed(app):
+    """A script entry records its own success; an apt entry is dpkg's business."""
+    if app.get("setup"):
+        return os.path.exists(os.path.join(TOOL_STATE, app["id"] + ".installed"))
+    return is_installed(app.get("packages"))
+
+
+def remove_argv(app):
+    packages = app.get("packages") or []
+    if not packages:
+        return None
+    command = "DEBIAN_FRONTEND=gnome apt-get remove -y " + " ".join(packages)
+    return ["pkexec", "/bin/sh", "-c", command]
+
+
+def setup_argv(app, action):
+    """Most setup steps need root; the web-app launchers only write in $HOME."""
+    argv = [TOOL_SETUP, app["setup"], action]
+    return ["pkexec"] + argv if app.get("root", True) else argv
+
+
 def tile_widget(text, size=40, font_size=17):
     """A purple rounded tile with the app's initial, drawn with CSS only.
     Used when the icon theme has no icon for the app yet."""
@@ -89,7 +137,9 @@ def tile_widget(text, size=40, font_size=17):
     box.get_style_context().add_class("tile")
     box.set_size_request(size, size)
     box.set_valign(Gtk.Align.CENTER)
-    label = Gtk.Label(label=(text or "?")[:1].upper())
+    label = Gtk.Label()
+    label.set_markup('<span size="%d">%s</span>' % (
+        int(font_size * 1000), GLib.markup_escape_text((text or "?")[:1].upper())))
     label.set_halign(Gtk.Align.CENTER)
     label.set_valign(Gtk.Align.CENTER)
     label.get_style_context().add_class("tile-letter")
@@ -143,8 +193,11 @@ class Store(Gtk.Window):
         self.listbox = Gtk.ListBox()
         self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self.listbox.get_style_context().add_class("sidebar")
-        rows = [("all", "Tout"), ("image", "Image"), ("video", "Vidéo"),
-                ("pdf", "PDF"), ("office", "Bureautique"), ("media", "Lecture")]
+        # The categories come from the catalogue, so adding a section is a JSON
+        # edit and not a code change. "all" is first in the file by convention.
+        rows = [(c["id"], c["label"]) for c in self.catalogue.get("categories", [])]
+        if not rows:
+            rows = [("all", "Tout")]
         for key, label in rows:
             row = Gtk.ListBoxRow()
             row.key = key
@@ -208,6 +261,7 @@ class Store(Gtk.Window):
         card.get_style_context().add_class("card")
         card.set_border_width(14)
 
+        ok_arch = ARCH in (app.get("arch") or ["amd64", "i386"])
         head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         theme = Gtk.IconTheme.get_default()
         icon_name = app.get("icon") or app["id"]
@@ -222,11 +276,24 @@ class Store(Gtk.Window):
         name = Gtk.Label(label=app["name"], xalign=0)
         name.get_style_context().add_class("appname")
         titles.pack_start(name, False, False, 0)
+        badges = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         if app.get("replaces"):
             alt = Gtk.Label(label="remplace " + app["replaces"], xalign=0)
             alt.get_style_context().add_class("badge alt")
-            alt.set_halign(Gtk.Align.START)
-            titles.pack_start(alt, False, False, 0)
+            badges.pack_start(alt, False, False, 0)
+        kind = self._kind(app)
+        if kind:
+            tag = Gtk.Label(label=kind, xalign=0)
+            tag.get_style_context().add_class("badge")
+            badges.pack_start(tag, False, False, 0)
+        if not ok_arch:
+            arch_badge = Gtk.Label(
+                label="64 bits seulement" if "amd64" in app.get("arch", []) else ARCH,
+                xalign=0)
+            arch_badge.get_style_context().add_class("badge warn")
+            badges.pack_start(arch_badge, False, False, 0)
+        if badges.get_children():
+            titles.pack_start(badges, False, False, 0)
         head.pack_start(titles, True, True, 0)
         card.pack_start(head, False, False, 0)
 
@@ -244,19 +311,43 @@ class Store(Gtk.Window):
         meta.set_ellipsize(Pango.EllipsizeMode.END)
         foot.pack_start(meta, True, True, 0)
 
-        installed = is_installed(app.get("packages"))
-        if app.get("manual"):
+        installed = tool_installed(app)
+        if not ok_arch:
+            button = Gtk.Button(label="Indisponible")
+            button.get_style_context().add_class("install")
+            button.set_sensitive(False)
+            button.set_tooltip_text(
+                "Ce paquet n'existe pas pour " + ARCH + " dans Debian bookworm.")
+        elif app.get("manual"):
             button = Gtk.Button(label="Télécharger")
             button.get_style_context().add_class("manual")
             button.connect("clicked", self._on_manual, app)
-        else:
-            button = Gtk.Button(label="Installé" if installed else "Installer")
+        elif installed and app.get("base"):
+            button = Gtk.Button(label="Installé (image)")
             button.get_style_context().add_class("install")
-            button.set_sensitive(not installed)
+            button.set_sensitive(False)
+        elif installed:
+            button = Gtk.Button(label="Désinstaller")
+            button.get_style_context().add_class("remove")
+            button.connect("clicked", self._on_uninstall, app)
+        else:
+            button = Gtk.Button(label="Installer")
+            button.get_style_context().add_class("install")
             button.connect("clicked", self._on_install, app)
         foot.pack_end(button, False, False, 0)
         card.pack_end(foot, False, False, 0)
         return card
+
+    @staticmethod
+    def _kind(app):
+        setup = app.get("setup") or ""
+        if setup == "whatsapp":
+            return "Android"
+        if setup.startswith("webapp-"):
+            return "web"
+        if setup:
+            return "dépôt officiel"
+        return ""
 
     def _refresh(self):
         if not hasattr(self, "flow"):
@@ -275,8 +366,13 @@ class Store(Gtk.Window):
         )
 
     def _matches(self, app):
-        if self.category != "all" and app["category"] != self.category:
-            return False
+        if self.category != "all":
+            # "tools" is the whole أدوات section: every sub-category under it.
+            if self.category == "tools":
+                if not str(app["category"]).startswith("tools"):
+                    return False
+            elif app["category"] != self.category:
+                return False
         if not self.query:
             return True
         hay = " ".join(
@@ -307,80 +403,191 @@ class Store(Gtk.Window):
             subprocess.Popen(["xdg-open", app["url"]])
         dialog.destroy()
 
-    def _on_install(self, button, app):
-        packages = " ".join(app["packages"])
+    def _confirm(self, title, body):
         dialog = Gtk.MessageDialog(
             transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
-            buttons=Gtk.ButtonsType.OK_CANCEL,
-            text=f"Installer {app['name']} ?",
+            buttons=Gtk.ButtonsType.OK_CANCEL, text=title,
         )
-        dialog.format_secondary_text(
-            f"Paquets : {packages}\nTéléchargement estimé : {app['size']} "
-            f"(dépendances comprises)\nLicence : {app['licence']}\n\n"
-            "Le mot de passe administrateur sera demandé."
-        )
+        dialog.format_secondary_text(body)
         response = dialog.run()
         dialog.destroy()
-        if response != Gtk.ResponseType.OK:
+        return response == Gtk.ResponseType.OK
+
+    @staticmethod
+    def _polkit_agent():
+        """pkexec needs a running polkit agent to ask for the password."""
+        for path in (
+            "/usr/lib/xfce-polkit/xfce-polkit",
+            "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1",
+            "/usr/lib/lxpolkit/lxpolkit",
+            "/usr/lib/mate-polkit/polkit-mate-authentication-agent-1",
+            "/usr/lib/policykit-1/polkit-agent-helper-1",
+        ):
+            if os.path.exists(path):
+                return True
+        return False
+
+    @staticmethod
+    def _setup_label(setup):
+        if setup == "whatsapp":
+            return "Installation d'Android (Waydroid) puis de l'APK officiel de WhatsApp…"
+        if setup.startswith("webapp-"):
+            return "Création du lanceur dans le menu…"
+        return "Ajout du dépôt officiel de l'éditeur, puis installation…"
+
+    def _steps_for_install(self, app):
+        steps = []
+        if app.get("packages"):
+            steps.append({
+                "label": "Téléchargement et installation des paquets Debian…",
+                "argv": install_argv(app["packages"]),
+                "progress": True,
+            })
+        setup = app.get("setup")
+        if setup:
+            steps.append({
+                "label": self._setup_label(setup),
+                "argv": setup_argv(app, "install"),
+                "progress": False,
+            })
+        return steps
+
+    def _on_install(self, _button, app):
+        packages = " ".join(app.get("packages") or []) or "aucun paquet Debian"
+        body = (f"Paquets : {packages}\nTaille estimée : {app['size']}\n"
+                f"Licence : {app['licence']}\n")
+        if app.get("setup"):
+            body += ("\nCette entrée télécharge aussi depuis l'éditeur du logiciel : "
+                     "le journal affiche chaque étape, et rien n'est caché.\n")
+        body += "\nLe mot de passe administrateur sera demandé."
+        if not self._polkit_agent():
+            body += ("\n\nAucun agent d'authentification graphique n'a été trouvé : "
+                     "si la demande de mot de passe n'apparaît pas, lance dans un terminal :\n"
+                     "  sudo tahriyne-tool-setup " + (app.get("setup") or "<id>") + " install")
+            body += ""
+        if not self._confirm(f"Installer {app['name']} ?", body):
             return
         if NO_INSTALL:
-            self._log_window(app, "[mode test] aucune installation lancée\n")
+            self._log_window(app, f"Installation — {app['name']}",
+                             "[mode test] aucune installation lancée\n")
             return
-        self._run_apt(app, packages)
+        self._run_steps(app, self._steps_for_install(app),
+                        f"Installation — {app['name']}")
 
-    def _log_window(self, app, initial=""):
-        win = Gtk.Window(title=f"Installation — {app['name']}", transient_for=self)
-        win.set_default_size(720, 420)
+    def _on_uninstall(self, _button, app):
+        packages = " ".join(app.get("packages") or [])
+        body = (f"Paquets retirés : {packages}\n\n" if packages else "")
+        body += ("Les dépendances partagées avec le reste du système restent en place. "
+                 "Tes fichiers personnels ne sont pas touchés.")
+        if app.get("setup"):
+            body += "\n\nCe que l'entrée a ajouté (dépôt, lanceur, application Android) sera retiré aussi."
+        if not self._confirm(f"Désinstaller {app['name']} ?", body):
+            return
+        steps = []
+        if app.get("packages"):
+            steps.append({"label": f"Retrait de {packages}…",
+                          "argv": remove_argv(app), "progress": True})
+        if app.get("setup"):
+            steps.append({"label": "Nettoyage des fichiers ajoutés…",
+                          "argv": setup_argv(app, "remove"),
+                          "progress": False})
+        if not steps:
+            return
+        if NO_INSTALL:
+            self._log_window(app, f"Désinstallation — {app['name']}",
+                             "[mode test] rien n'a été retiré\n")
+            return
+        self._run_steps(app, steps, f"Désinstallation — {app['name']}")
+
+    def _log_window(self, app, title, initial=""):
+        win = Gtk.Window(title=title, transient_for=self)
+        win.set_default_size(760, 470)
         win.get_style_context().add_class("tahriyne")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         box.set_border_width(16)
         win.add(box)
         label = Gtk.Label(xalign=0)
         label.get_style_context().add_class("section")
+        label.set_line_wrap(True)
         box.pack_start(label, False, False, 0)
+        bar = Gtk.ProgressBar()
+        bar.get_style_context().add_class("progress")
+        bar.set_show_text(True)
+        box.pack_start(bar, False, False, 0)
         scroller = Gtk.ScrolledWindow()
         view = Gtk.TextView(editable=False, cursor_visible=False)
         view.get_style_context().add_class("log")
+        view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
         buffer = view.get_buffer()
         buffer.set_text(initial)
+        buffer.create_mark("end", buffer.get_end_iter(), False)
         scroller.add(view)
         box.pack_start(scroller, True, True, 0)
         close = Gtk.Button(label="Fermer")
         close.connect("clicked", lambda *_: win.destroy())
         box.pack_end(close, False, False, 0)
         win.show_all()
-        return win, buffer, label
+        return win, {"buffer": buffer, "view": view, "label": label, "bar": bar}
 
-    def _run_apt(self, app, packages):
-        win, buffer, label = self._log_window(app)
-        label.set_text(f"Installation de {app['name']}…")
-        argv = install_argv(packages.split())
+    def _run_steps(self, app, steps, title):
+        if not steps:
+            return
+        win, ui = self._log_window(app, title)
+        buffer, view, label, bar = ui["buffer"], ui["view"], ui["label"], ui["bar"]
 
         def append(text):
-            end = buffer.get_end_iter()
-            buffer.insert(end, text)
-            mark = buffer.create_mark(None, buffer.get_end_iter(), False)
-            view = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
-            del view
+            buffer.insert(buffer.get_end_iter(), text)
+            mark = buffer.get_mark("end")
+            buffer.move_mark(mark, buffer.get_end_iter())
+            view.scroll_mark_onscreen(mark)
+            return False
+
+        def set_progress(base, span, line):
+            # apt-get prints "Get:1 http://… 45%"; the rest of the time the bar
+            # just pulses, which is honest: we do not know the real total.
+            match = re.search(r"(\d{1,3})%", line)
+            if match:
+                pct = min(100, int(match.group(1))) / 100.0
+                bar.set_fraction(base + span * pct)
+                bar.set_text(f"{int((base + span * pct) * 100)} %")
             return False
 
         def worker():
-            try:
-                proc = subprocess.Popen(
-                    argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                    text=True, bufsize=1,
-                )
-            except FileNotFoundError:
-                GLib.idle_add(label.set_text, "pkexec introuvable : installation impossible.")
-                return
-            for line in proc.stdout:
-                GLib.idle_add(append, line)
-            code = proc.wait()
-            if code == 0:
-                GLib.idle_add(label.set_text, f"{app['name']} est installé.")
-                GLib.idle_add(self._refresh)
-            else:
-                GLib.idle_add(label.set_text, f"Échec (code {code}). Rien n'a été installé.")
+            total = float(len(steps))
+            for index, step in enumerate(steps):
+                base = index / total
+                span = 1.0 / total
+                GLib.idle_add(label.set_text, step["label"])
+                GLib.idle_add(bar.set_fraction, base)
+                GLib.idle_add(bar.set_text, f"{int(base * 100)} %")
+                try:
+                    proc = subprocess.Popen(
+                        step["argv"], stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT, text=True, bufsize=1,
+                    )
+                except FileNotFoundError:
+                    GLib.idle_add(label.set_text,
+                                  "pkexec introuvable : rien n'a été fait.")
+                    GLib.idle_add(self._refresh)
+                    return
+                for line in proc.stdout:
+                    GLib.idle_add(append, line)
+                    if step.get("progress"):
+                        GLib.idle_add(set_progress, base, span, line)
+                code = proc.wait()
+                if code != 0:
+                    GLib.idle_add(bar.set_fraction, 0.0)
+                    GLib.idle_add(bar.set_text, "échec")
+                    GLib.idle_add(
+                        label.set_text,
+                        f"Échec (code {code}). Rien de plus n'a été fait ; le journal dit pourquoi.")
+                    GLib.idle_add(self._refresh)
+                    return
+                GLib.idle_add(bar.set_fraction, base + span)
+            GLib.idle_add(bar.set_fraction, 1.0)
+            GLib.idle_add(bar.set_text, "100 %")
+            GLib.idle_add(label.set_text, f"{app['name']} : terminé.")
+            GLib.idle_add(self._refresh)
 
         threading.Thread(target=worker, daemon=True).start()
         win.show_all()
@@ -388,14 +595,33 @@ class Store(Gtk.Window):
 
 def selftest():
     catalogue = load_catalogue()
+    print(f"arch: {ARCH}")
+    known = set()
+    if os.access(TOOL_SETUP, os.X_OK):
+        try:
+            out = subprocess.run([TOOL_SETUP, "--list"], capture_output=True,
+                                 text=True, timeout=10).stdout
+            known = {line.strip() for line in out.splitlines() if line.strip()}
+        except subprocess.SubprocessError:
+            known = set()
+    missing = []
     for app in catalogue["apps"]:
         packages = app.get("packages") or []
-        state = "installed" if is_installed(packages) else "absent"
+        state = "installed" if tool_installed(app) else "absent"
+        arch = "ok" if ARCH in (app.get("arch") or ["amd64", "i386"]) else "AUTRE-ARCH"
+        setup = app.get("setup") or ""
+        if setup and known and setup not in known:
+            missing.append(app["id"])
         if app.get("manual"):
             print(f"{app['id']:18s} manual download, no apt: {app['url']}")
+        elif setup:
+            print(f"{app['id']:18s} {state:9s} {arch:10s} setup={setup} "
+                  f"paquets={len(packages)}")
         else:
-            print(f"{app['id']:18s} {state:9s} {install_argv(packages)[3]}")
+            print(f"{app['id']:18s} {state:9s} {arch:10s} {install_argv(packages)[3]}")
     print(f"total apps: {len(catalogue['apps'])}")
+    if missing:
+        print("setup id sans gestionnaire dans tahriyne-tool-setup: " + ", ".join(missing))
 
 
 def main():
@@ -424,3 +650,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
