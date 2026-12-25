@@ -10,12 +10,13 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications 2>/dev/null || true
 fi
 
-# Plank needs its launchers to point at desktop files that exist.
+# Plank needs its launchers to point at desktop files that exist. The path in
+# the file is already absolute; do not prefix it again.
 for f in /etc/skel/.config/plank/dock1/launchers/*.dockitem; do
     [ -e "$f" ] || continue
     target=$(sed -n 's/^Launcher=file:\/\///p' "$f")
-    if [ -n "$target" ] && [ ! -e "/$target" ]; then
-        echo "warning: plank launcher $f points at missing /$target" >&2
+    if [ -n "$target" ] && [ ! -e "$target" ]; then
+        echo "warning: plank launcher $f points at missing $target" >&2
     fi
 done
 

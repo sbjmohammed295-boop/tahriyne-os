@@ -24,7 +24,7 @@ from the configuration in this repository.
 | Theme | `Tahriyne-Dark` (GTK3 + GTK4), `Tahriyne` icon theme, 2560×1440 wallpaper, purple T logo, signature |
 | Apps | Firefox ESR, Thunar, Mousepad, Ristretto, Parole, Atril, File Roller, Xfce4 Terminal, Task Manager, Screenshooter, Archive plugin, Settings Manager |
 | Store | Tahriyne Store: a curated catalogue of 13 free programs, installs from the Debian repositories with one button, no account, no payment. Nothing from the catalogue is preinstalled. |
-| Android | Waydroid 1.5.1 from repo.waydro.id, `binder_linux` loaded at boot, `waydroid-container` enabled, launcher and setup entry in the menu |
+| Android | Waydroid from repo.waydro.id (whatever the archive currently publishes; 1.6.3 at the time of writing), `binder_linux` loaded at boot, `waydroid-container` enabled, launcher and setup entry in the menu. `waydroid-sensors` is deliberately not installed: it needs `libsensorfw-qt5-plugins`, which bookworm does not have, and it would fail the whole transaction. |
 | Hardware | NetworkManager (wifi + ethernet), Bluetooth (blueman), PulseAudio + Pavucontrol, firmware-iwlwifi / realtek / atheros / misc-nonfree |
 | Security | ufw enabled (deny incoming, allow outgoing), unattended-upgrades limited to security pockets, AppArmor enabled, needrestart, apt-listchanges |
 | Locale | French UI and French keyboard by default, Africa/Casablanca timezone, Arabic and Noto fonts installed |
@@ -58,6 +58,10 @@ Read this before flashing anything.
 2. **Waydroid needs a first-run download.** The image ships Waydroid itself but
    not the Android system image (~1 GB, downloaded once by
    `tahriyne-waydroid-setup`). Until then the Android launcher explains what to do.
+   If Waydroid could not be installed at build time, the hook writes
+   `/usr/share/tahriyne/waydroid-unavailable` with the reason, removes the
+   launchers that would point at nothing, and the build still produces an image:
+   a missing Android is a documented limitation, a dead ISO is not.
 3. **Waydroid on 4 GB is unproven.** Android in an LXC container plus Firefox is
    a lot for 4 GB. It should run; nobody has measured it on that machine yet.
 4. **Full-disk encryption is offered by the installer, not forced.** The live
@@ -135,6 +139,9 @@ download. The store says so and opens their page; it does not pretend.
 | xfconf files | well-formed XML, 4 channels |
 | Desktop entries | parse, both have an `Exec` |
 | Package names | 63 unique, all present in bookworm `main` / `non-free-firmware` except Waydroid |
+| Waydroid resolution | `apt-get -s install waydroid` against bookworm + repo.waydro.id resolves and picks 1.6.3; adding `waydroid-sensors` fails on `libsensorfw-qt5-plugins`, which is why it is not installed |
+| Dock launchers | all nine point at desktop files that exist in the actual bookworm packages (XFCE 4.18 renamed four of them to `org.xfce.*`) |
+| Waydroid hook failure paths | key download failure, wrong fingerprint and a failed `apt-get install` each leave a marker, remove the dead entries and exit 0 |
 | Store catalogue | 13 entries; every `apt` package exists in the bookworm index and all of its direct dependencies resolve there |
 | Store app | runs; rendered and inspected in all three states (all apps, a category, a search); `dpkg-query` state detection confirmed on a package that is installed here |
 | Store install command | printed for every entry by the app's own self-test; not executed on a running image |
@@ -152,7 +159,9 @@ real root. Do that before believing anything about the image.
 
 ## Build it yourself
 
-On a Debian/Ubuntu machine, as root, with ~12 GB free disk and network:
+On a Debian/Ubuntu machine, as root, with ~12 GB free disk and network, and
+live-build **20230502** (Debian bookworm's; `auto/config` uses options that
+older and newer generations do not all accept - check with `lb --version`):
 
     sudo apt install live-build debootstrap xorriso squashfs-tools isolinux \
         syslinux-common syslinux-efi syslinux grub-pc-bin grub-efi-amd64-bin \
@@ -175,6 +184,13 @@ checksums and splits the image, and publishes everything to the rolling
 release `tahriyne-os-latest`. Keeping the work in a plain script means the
 workflow file - the one file a token without the `workflow` scope cannot push -
 almost never has to change.
+
+The runner is Ubuntu, and Ubuntu's own live-build is a different generation:
+3.0~a57 rejects `--image-name` and `--updates`, which this configuration uses.
+The script therefore installs Debian bookworm's live-build 20230502 (and
+`debian-archive-keyring`, which debootstrap needs to verify the bookworm
+Release) from deb.debian.org, and stops with an explicit error if `lb --version`
+does not report 20230502 before anything is built.
 
 Zero-cost notes, since this matters:
 

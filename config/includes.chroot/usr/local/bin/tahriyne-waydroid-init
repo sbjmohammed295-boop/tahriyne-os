@@ -3,6 +3,16 @@
 # Downloads the Android system image (~1 GB). Needs internet.
 set -u
 
+# Check for a missing Waydroid before asking anyone for a password: an image
+# built without Android should say so and stop, not raise an auth prompt.
+MARKER=/usr/share/tahriyne/waydroid-unavailable
+if [ -e "$MARKER" ] || ! command -v waydroid >/dev/null 2>&1; then
+    echo "Waydroid is not available in this image."
+    [ -e "$MARKER" ] && cat "$MARKER"
+    echo "Everything else on Tahriyne OS works normally."
+    exit 0
+fi
+
 if [ "$(id -u)" -ne 0 ]; then
     if command -v pkexec >/dev/null 2>&1; then
         exec pkexec /usr/local/bin/tahriyne-waydroid-init "$@"
