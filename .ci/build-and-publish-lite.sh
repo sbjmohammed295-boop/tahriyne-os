@@ -102,41 +102,59 @@ THEME_DEB=""
 
 # ---------------------------------------------------------------- 4. ISO
 say "building the $LB_ARCH ISO (this is the long part, 30-50 min)"
+set +e
 sudo LB_ARCH="$LB_ARCH" ./build.sh 2>&1 | tee /tmp/lb-build.log
+BUILD_RC=$?
+set -e
 
+# build.sh signs off with a sha256sum over ./*.iso and binary/*.iso, and the
+# second glob is empty in this layout, so it exits non-zero on a good image.
 CANDIDATES=(./*.iso binary/*.iso)
 ISO="${CANDIDATES[0]:-}"
 if [ -z "$ISO" ]; then
-    echo "no ISO produced" >&2
+    echo "no ISO produced (build.sh exited $BUILD_RC)" >&2
     exit 1
 fi
-cp "$ISO" ./tahriyne-os.iso
+if [ "$BUILD_RC" -ne 0 ]; then
+    echo "note: build.sh exited $BUILD_RC, but it produced $ISO; continuing" >&2
+fi
+
+# The asset carries the edition, the version and the architecture, so the two
+# editions and the two architectures can never be confused for each other.
+ASSET="tahriyne-os-lite-1.0-atlas-${LB_ARCH}.iso"
+cp "$ISO" "./$ASSET"
 
 # ---------------------------------------------------------------- 5. checksum + split
-say "checksumming and splitting"
+say "checksumming"
+# GitHub's hard limit is 2 GiB per release asset, 2,147,483,648 bytes. Split
+# only above that: a smaller image ships as a single file.
+CAP_BYTES=2147483648
 SPLIT=0
-if [ "$(stat -c %s tahriyne-os.iso)" -gt 2000000000 ]; then
-    split -b "$SPLIT_BYTES" -d -a 1 tahriyne-os.iso tahriyne-os.iso.part
+if [ "$(stat -c %s "$ASSET")" -gt "$CAP_BYTES" ]; then
+    split -b "$SPLIT_BYTES" -d -a 1 "$ASSET" "$ASSET.part"
     SPLIT=1
 fi
-SUM_TARGETS=(tahriyne-os.iso tahriyne-os.iso.part*)
+SUM_TARGETS=("$ASSET")
+if [ "$SPLIT" = "1" ]; then
+    SUM_TARGETS+=("$ASSET".part*)
+fi
 sha256sum "${SUM_TARGETS[@]}" | tee SHA256SUMS
 
 PARTS=0
 if [ "$SPLIT" = "1" ]; then
-    PARTS=$(ls tahriyne-os.iso.part* | wc -l)
+    PARTS=$(ls "$ASSET".part* | wc -l)
 fi
 {
-    echo "### $LB_ARCH: $(du -h tahriyne-os.iso | cut -f1) ISO, ${PARTS} part(s)"
+    echo "### $LB_ARCH: $(du -h "$ASSET" | cut -f1) ISO, ${PARTS} part(s)"
     echo '```'
     cat SHA256SUMS
     echo '```'
 } >> "$SUMMARY"
 
 # filesystem inspection, so the log shows the image is what we think it is
-file tahriyne-os.iso || true
-xorriso -indev tahriyne-os.iso -report_el_torito plain 2>&1 | head -20 || true
-isoinfo -i tahriyne-os.iso -f 2>/dev/null | grep -E 'live/(vmlinuz|initrd)' || true
+file "$ASSET" || true
+xorriso -indev "$ASSET" -report_el_torito plain 2>&1 | head -20 || true
+isoinfo -i "$ASSET" -f 2>/dev/null | grep -E 'live/(vmlinuz|initrd)' || true
 
 # ---------------------------------------------------------------- 6. publish
 say "publishing"
@@ -146,7 +164,7 @@ if [ -z "${GH_TOKEN:-}" ]; then
 fi
 if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
     TAG="${GITHUB_REF_NAME}"
-    TITLE="Tahriyne OS ${GITHUB_REF_NAME}"
+    TITLE="Tahriyne OS Lite ${GITHUB_REF_NAME}"
     ROLLING=0
 else
     TAG="$TAG_DEFAULT"
@@ -155,19 +173,10 @@ else
 fi
 
 ASSETS=(SHA256SUMS)
-if [ -n "$THEME_DEB" ]; then
-    ASSETS+=("$THEME_DEB")
-fi
 if [ "$SPLIT" = "1" ]; then
-    ASSETS+=(tahriyne-os.iso.part*)
+    ASSETS+=("$ASSET".part*)
 else
-    ASSETS+=(tahriyne-os.iso)
-fi
-
-# A rolling release is replaced wholesale, so an older build with more parts
-# cannot leave stale parts beside the new one.
-if [ "$ROLLING" = "1" ]; then
-    gh release delete "$TAG" --yes --cleanup-tag >/dev/null 2>&1 || true
+    ASSETS+=("$ASSET")
 fi
 
 cat > /tmp/release-notes.md <<NOTES
@@ -180,24 +189,29 @@ What is inside: \`README.md\` in the repository.
 Verify, then flash to a USB stick (8 GB or more):
 
     sha256sum -c SHA256SUMS
-    sudo dd if=tahriyne-os.iso of=/dev/sdX bs=4M status=progress oflag=sync
+    sudo dd if=${ASSET} of=/dev/sdX bs=4M status=progress oflag=sync
 
-If the image was published in parts (\`tahriyne-os.iso.part0\`, \`.part1\`, …),
-reassemble it first:
-
-    cat tahriyne-os.iso.part* > tahriyne-os.iso
-    sha256sum -c SHA256SUMS
-
-Or open the ISO in balenaEtcher / Rufus (DD mode). Writing to a stick erases it.
+Or open the image in balenaEtcher / Rufus (DD mode). Writing to a stick erases it.
 NOTES
 
+# Order matters: create the release if it is not there yet, upload the new
+# files with --clobber, and only then remove assets this run did not produce.
+# A failed build therefore never leaves the release empty or half replaced.
 CREATE_ARGS=(--title "$TITLE" --notes-file /tmp/release-notes.md)
 if [ "$ROLLING" = "1" ]; then
     CREATE_ARGS+=(--prerelease)
 fi
-
-gh release create "$TAG" "${CREATE_ARGS[@]}" || true
+gh release create "$TAG" "${CREATE_ARGS[@]}" >/dev/null 2>&1 || true
 gh release upload "$TAG" "${ASSETS[@]}" --clobber
+
+keep=$(printf '%s\n' "${ASSETS[@]}")
+for name in $(gh release view "$TAG" --json assets -q '.assets[].name'); do
+    if ! printf '%s\n' "$keep" | grep -Fxq "$name"; then
+        echo "I: removing stale asset $name"
+        gh release delete-asset "$TAG" "$name" --yes
+    fi
+done
+gh release edit "$TAG" --title "$TITLE" --notes-file /tmp/release-notes.md
 
 {
     echo "### Published"

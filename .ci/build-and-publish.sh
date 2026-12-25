@@ -23,6 +23,13 @@ if [ ! -f .ci/build-and-publish-lite.sh ]; then
     exit 1
 fi
 
-export LB_ARCH="${LB_ARCH:-amd64}"
+# The dispatched workflow carries no inputs, so the branch name picks the
+# architecture: a branch called *i386* builds the 32-bit image, anything else
+# builds amd64.
+case "${GITHUB_REF_NAME:-}" in
+    *i386*) LB_ARCH=i386 ;;
+    *) LB_ARCH="${LB_ARCH:-amd64}" ;;
+esac
+export LB_ARCH
 echo "I: lite entry point, arch $LB_ARCH, ref ${GITHUB_REF:-local}, sha ${GITHUB_SHA:-local}"
 exec bash .ci/build-and-publish-lite.sh
