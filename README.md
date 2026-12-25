@@ -1,21 +1,72 @@
 # Tahriyne OS 1.0 « Atlas »
 
-A Debian bookworm live image with a dark, purple-accented XFCE desktop, the
-Tahriyne theme, and Android apps through Waydroid. Built with `live-build`
-from the configuration in this repository.
+A Debian bookworm live system with a dark, purple-accented desktop, the
+Tahriyne theme, a store that installs free programs with one button, and, in
+the full edition, Android apps through Waydroid. Built with `live-build` from
+the configuration in this repository, and published as three bootable images.
 
-    build.sh                 one-command ISO build (needs root)
-    auto/config              live-build options: bookworm, amd64, hybrid ISO
-    config/package-lists/    what goes in the image
-    config/hooks/            branding, theme, Waydroid, security, cleanup
-    config/includes.chroot/  theme, icons, wallpaper, dock, panel config, scripts
-    packaging/               builds tahriyne-theme_1.0_all.deb from the same tree
-    theme-src/               generators for the theme assets (CSS, PNGs, wallpaper)
-    .github/workflows/       builds ISO + theme package on GitHub runners
+Two editions, three images:
 
----
+| Edition | Desktop | Architecture | For |
+| --- | --- | --- | --- |
+| **Full** | XFCE 4.18 + Plank + Waydroid | amd64 | 4 GB and up, Android apps included |
+| **Lite 64-bit** | LXQt 1.2 + Openbox | amd64 | 2-8 GB machines, no Android |
+| **Lite 32-bit** | LXQt 1.2 + Openbox | i386 (686 kernel) | old 32-bit machines |
 
-## What is in the image
+## Download
+
+| Edition | File | Size | Release |
+| --- | --- | --- | --- |
+| Full | `tahriyne-os.iso` | 1,849,540,608 bytes (1.72 GiB) | [tahriyne-os-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-latest) |
+| Lite 64-bit | `tahriyne-os-lite-1.0-atlas-amd64.iso` | {{LITE_AMD64_SIZE}} | [tahriyne-os-lite-amd64-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-lite-amd64-latest) |
+| Lite 32-bit | `tahriyne-os-lite-1.0-atlas-i386.iso` | {{LITE_I386_SIZE}} | [tahriyne-os-lite-i386-latest](https://github.com/sbjmohammed295-boop/tahriyne-os/releases/tag/tahriyne-os-lite-i386-latest) |
+
+Every release carries a `SHA256SUMS` file next to the image. Check the download
+before writing it to a stick:
+
+    sha256sum -c SHA256SUMS
+
+Each image is a single file, under GitHub's 2 GiB limit per release asset, so
+there is nothing to reassemble.
+
+## What it looks like
+
+**These are design previews, not screenshots.** They are the theme and store
+rendered from the same assets the image installs, on a mock desktop. Nobody has
+booted the system yet (see *Status* below), so there is no real screenshot to
+show.
+
+The theme, in its four variants - Dark is the default:
+
+| Dark | Light |
+| --- | --- |
+| ![Dark theme](docs/previews/theme-dark.png) | ![Light theme](docs/previews/theme-light.png) |
+| **Hacker** | **Cinematic** |
+| ![Hacker theme](docs/previews/theme-hacker.png) | ![Cinematic theme](docs/previews/theme-cinematic.png) |
+
+The store, 13 free programs, one button each, no account and no payment:
+
+| All programs | Search |
+| --- | --- |
+| ![Store, all programs](docs/previews/store-all.png) | ![Store, searching for pdf](docs/previews/store-search.png) |
+| **Video category** | **Android, full edition only** |
+| ![Store, video category](docs/previews/store-video.png) | ![Store, Android category with Waydroid](docs/previews/store-android.png) |
+
+## Status, honestly
+
+- **Nothing here has been booted.** All three images are built and published by
+  CI on GitHub runners; none has been started on real hardware. Treat the first
+  boot as the real test, and the first install from the store as the second.
+- It is **Debian 12 bookworm** underneath. Security updates come from Debian -
+  through `unattended-upgrades`, limited to the security pockets - not from this
+  project. Nothing here is a fork of Debian or a new package archive, apart from
+  Waydroid in the full edition, which comes from repo.waydro.id.
+- The theme, the store, the dock, the wallpapers and the packaging are the
+  original work in this repository. The rest of the system is Debian.
+- No Secure Boot signing: the images boot on UEFI with Secure Boot off, or after
+  enrolling your own keys, and on BIOS.
+
+## What is in the full edition
 
 | Layer | Contents |
 | --- | --- |
@@ -40,28 +91,43 @@ The target is a 4 GB machine, so idle RAM decides the desktop:
 | GNOME Shell | ~900 MB-1.2 GB | leaves ~2.8 GB, and Android in a container on top of that is uncomfortable |
 | KDE Plasma | ~700 MB-900 MB | workable, heavier than needed for the same result |
 
-These are published/typical figures, not measurements taken on this image (see
-*What I verified*). XFCE also keeps the mockup's look: XFWM4 draws its own
-decorations, so the three round buttons are real theme assets rather than a
-client-side-decoration hack, and Plank gives the floating dock.
+These are published/typical figures, not measurements taken on this image. XFCE
+also keeps the mockup's look: XFWM4 draws its own decorations, so the three
+round buttons are real theme assets rather than a client-side-decoration hack,
+and Plank gives the floating dock.
 
----
+## What is in the Lite editions
+
+| Layer | Contents |
+| --- | --- |
+| Base | Debian 12 bookworm, live, hybrid BIOS+UEFI; amd64 kernel on amd64, 686 (non-PAE) kernel on i386 |
+| Desktop | LXQt 1.2 with Openbox, LightDM greeter |
+| Theme | Tahriyne-Dark for GTK apps, the same palette for Qt through qt5ct, an Openbox decoration in the same colours, the wallpaper and logo |
+| Apps | Firefox ESR, PCManFM-Qt, QTerminal, FeatherPad, LXImage-Qt, qpdfview, mpv, Xarchiver |
+| Store | The same Tahriyne Store (GTK3), 13 free programs, one-button install |
+| Hardware | NetworkManager + nm-tray, Blueman, PulseAudio + Pavucontrol, the same firmware set as the full edition |
+| Security | ufw (deny in, allow out), unattended security upgrades, AppArmor, needrestart, apt-listchanges |
+| Not included | Waydroid (Android), the XFCE stack, `fonts-noto-extra` |
+
+LXQt with Openbox idles around 300 MB against XFCE's ~400-450 MB, which is the
+point on a 1-2 GB machine. The trade is visible: the window decoration is
+Openbox's, square, in the Tahriyne colours but not the Tahriyne shapes.
 
 ## Honest limits
 
 Read this before flashing anything.
 
 1. **The store's install button has not been pressed on a running image.** The
-   catalogue, the packages and the command are verified (see *The store*), but
-   nobody has yet installed an app from it inside a booted Tahriyne OS, because
-   the image is not built. Treat the first install as the real test.
-2. **Waydroid needs a first-run download.** The image ships Waydroid itself but
-   not the Android system image (~1 GB, downloaded once by
+   catalogue, the packages and the command are verified, but nobody has yet
+   installed an app from it inside a booted Tahriyne OS. Treat the first install
+   as the real test.
+2. **Waydroid needs a first-run download.** The full edition ships Waydroid
+   itself but not the Android system image (~1 GB, downloaded once by
    `tahriyne-waydroid-setup`). Until then the Android launcher explains what to do.
-   If the firewall step could not be applied at build time (ufw inside a build
-   chroot), `/usr/share/tahriyne/security-defaults-incomplete` lists what
-   failed; the image is still produced and the file says what to re-apply.
-   If Waydroid could not be installed at build time, the hook writes
+   If the firewall step could not be applied at build time, 
+   `/usr/share/tahriyne/security-defaults-incomplete` lists what failed; the
+   image is still produced and the file says what to re-apply. If Waydroid could
+   not be installed at build time, the hook writes
    `/usr/share/tahriyne/waydroid-unavailable` with the reason, removes the
    launchers that would point at nothing, and the build still produces an image:
    a missing Android is a documented limitation, a dead ISO is not.
@@ -70,21 +136,18 @@ Read this before flashing anything.
 4. **Full-disk encryption is offered by the installer, not forced.** The live
    session itself is unencrypted (that is how live images work). Choose the
    encrypted guided partitioning in the installer.
-5. **The GTK4 stylesheet is not validated.** GTK3 is (see below); no GTK4
-   runtime was available while building, so the GTK4 file is written against the
-   documented API and unverified in a real GTK4 app.
+5. **The GTK4 stylesheet is not validated.** GTK3 is; no GTK4 runtime was
+   available while building, so the GTK4 file is written against the documented
+   API and unverified in a real GTK4 app.
 6. **Waydroid comes from a third-party archive** (repo.waydro.id) signed by a
    single key. The build pins its fingerprint and stops if it does not match, but
    it is not Debian, so it gets no Debian security updates.
-7. **No Secure Boot signing.** The image boots on UEFI with Secure Boot off (or
+7. **No Secure Boot signing.** The images boot on UEFI with Secure Boot off (or
    after enrolling your own keys), and on BIOS.
-8. **No ISO has been produced from this tree yet.** The configuration is
-   validated as far as it can be without root; the image itself is unbuilt.
-   Build it with `./build.sh` (root) or the GitHub workflow before flashing.
-9. **Not tested on hardware.** Nothing here has been booted on a Lenovo or any
-   other machine.
-
----
+8. **No image has been booted, and no hardware has been touched.** See *Status*.
+9. **32-bit support has an expiry date.** Debian bookworm is the last release
+   where i386 is a first-class architecture; the next edition will need a
+   different plan for 32-bit machines.
 
 ## The store
 
@@ -111,7 +174,7 @@ of the full dependency closure measured against the bookworm `Packages` index
 | GIMP | Photoshop | `gimp` | GPL-3.0+ | ≈ 142 MB |
 | Krita | Photoshop | `krita` | GPL-2.0+ | ≈ 193 MB |
 | Inkscape | Illustrator | `inkscape` | GPL-2.0+ | ≈ 112 MB |
-| Kdenlive | Premiere Pro | `kdenlive` | GPL-2.0+ | ≈ 383 MB |
+| Kdenlive | Premiere Pro | `kdenlive` | GPL-3.0+ | ≈ 383 MB |
 | Shotcut | Premiere Pro | `shotcut` | GPL-3.0+ | ≈ 225 MB |
 | OBS Studio | — | `obs-studio` | GPL-2.0+ | ≈ 173 MB |
 | DaVinci Resolve | Premiere Pro | manual download | proprietary, free | ≈ 3 GB |
@@ -128,7 +191,7 @@ download. The store says so and opens their page; it does not pretend.
 
 ---
 
-## What I verified
+## What was verified
 
 | Check | Result |
 | --- | --- |
@@ -136,29 +199,22 @@ download. The store says so and opens their page; it does not pretend.
 | Window decoration renders | composed preview: three round traffic lights, correct states |
 | Wallpaper | 2560×1440 PNG, inspected by eye |
 | Theme package | `dpkg-deb` builds, 119 entries, 2.6 MB |
-| Every package name in the lists | present in bookworm `main` or `non-free-firmware` (Waydroid excepted: checked against repo.waydro.id) |
-| live-build options in `auto/config` | all 30 present in live-build 20230502 |
-| Hook and script syntax | `sh -n` / `bash -n` clean on all 5 hooks and 3 helper scripts |
-| xfconf files | well-formed XML, 4 channels |
-| Desktop entries | parse, both have an `Exec` |
-| Package names | 63 unique, all present in bookworm `main` / `non-free-firmware` except Waydroid |
+| Every package name in the lists | present in bookworm `main` or `non-free-firmware` (Waydroid excepted: checked against repo.waydro.id), on amd64 and on i386 |
+| live-build options in `auto/config` | all present in live-build 20230502 |
+| Hook and script syntax | `sh -n` / `bash -n` clean on every hook and helper script |
 | Waydroid resolution | `apt-get -s install waydroid` against bookworm + repo.waydro.id resolves and picks 1.6.3; adding `waydroid-sensors` fails on `libsensorfw-qt5-plugins`, which is why it is not installed |
 | Dock launchers | all nine point at desktop files that exist in the actual bookworm packages (XFCE 4.18 renamed four of them to `org.xfce.*`) |
 | Waydroid hook failure paths | key download failure, wrong fingerprint and a failed `apt-get install` each leave a marker, remove the dead entries and exit 0 |
-| ISO rename hook | driven the way live-build runs it (cwd = `binary/`) in five cases: image in the project root, image in `binary/`, image already named, no image, rename blocked by a directory. Renames where it can, warns where it cannot, exits 0 every time |
-| Firewall hook | a failing `ufw` records each failed step in a marker and the hook still exits 0 |
+| ISO rename hook | driven the way live-build runs it (cwd = `binary/`) in five cases: renames where it can, warns where it cannot, exits 0 every time |
 | Store catalogue | 13 entries; every `apt` package exists in the bookworm index and all of its direct dependencies resolve there |
-| Store app | runs; rendered and inspected in all three states (all apps, a category, a search); `dpkg-query` state detection confirmed on a package that is installed here |
-| Store install command | printed for every entry by the app's own self-test; not executed on a running image |
-| ISO | **not built yet.** The machine this was authored on has no real root (see below), so `live-build` could not run. The build path is `./build.sh` on any machine with root, or the GitHub workflow. |
+| Store app | runs; rendered and inspected in all three states (all apps, a category, a search) |
+| Full image | built and published by CI: 1,849,540,608 bytes, booted by nobody |
+| Lite images | built and published by CI: amd64 {{LITE_AMD64_BYTES}} bytes, i386 {{LITE_I386_BYTES}} bytes, booted by nobody |
 
-Why there is no ISO in this repository yet: `live-build` needs real root to
-chroot and mount. The authoring sandbox only had an unprivileged user
-namespace, where just uid 0 is mapped, so `dpkg` cannot `chown` files to system
-users (`chown: changing ownership of '/var/mail': Invalid argument` while
-installing `base-files`). That is an environment limit, not a configuration
-error, but it means the ISO is unproven until someone runs `./build.sh` with
-real root. Do that before believing anything about the image.
+The images are built on GitHub runners by `.ci/build-and-publish.sh` and
+`.ci/build-and-publish-lite.sh`, which pin live-build to Debian bookworm's
+20230502 (the Ubuntu runners ship a different generation that rejects options
+this configuration uses), build, checksum, and publish to the rolling releases.
 
 ---
 
@@ -171,46 +227,32 @@ older and newer generations do not all accept - check with `lb --version`):
     sudo apt install live-build debootstrap xorriso squashfs-tools isolinux \
         syslinux-common syslinux-efi syslinux grub-pc-bin grub-efi-amd64-bin \
         mtools dosfstools rsync cpio zstd
-    sudo ./build.sh
-
-The ISO appears in this directory (or `binary/`), named
-`tahriyne-os-1.0-atlas-amd64.iso`.
+    sudo ./build.sh                                    # full edition
+    sudo LB_ARCH=amd64 ./build.sh                      # Lite, 64-bit
+    sudo LB_ARCH=i386  ./build.sh                      # Lite, 32-bit
 
 Only the theme package can be built without root:
 
     bash packaging/build-theme-deb.sh        # -> dist/tahriyne-theme_1.0_all.deb
 
-### Building on GitHub
+### How CI publishes
 
-`.github/workflows/build-iso.yml` is deliberately tiny (14 lines): on a push
-to `main` or a manual run it just calls `.ci/build-and-publish.sh`, which frees
-disk space, installs the toolchain, builds the theme package and the ISO,
-checksums and splits the image, and publishes everything to the rolling
-release `tahriyne-os-latest`. Keeping the work in a plain script means the
-workflow file - the one file a token without the `workflow` scope cannot push -
-almost never has to change.
+The workflows are deliberately tiny. `.github/workflows/build-iso.yml` (14
+lines) runs `.ci/build-and-publish.sh` on a push to `main` or on a manual run;
+`.github/workflows/build-lite.yml` runs `.ci/build-and-publish-lite.sh` for
+amd64 and i386. All the work lives in those plain scripts, because the workflow
+file is the one file a token without the `workflow` scope cannot push.
 
-The runner is Ubuntu, and Ubuntu's own live-build is a different generation:
-3.0~a57 rejects `--image-name` and `--updates`, which this configuration uses.
-The script therefore installs Debian bookworm's live-build 20230502 (and
-`debian-archive-keyring`, which debootstrap needs to verify the bookworm
-Release) from deb.debian.org, and stops with an explicit error if `lb --version`
-does not report 20230502 before anything is built.
+The scripts free disk space, install Debian bookworm's live-build 20230502,
+build, checksum, and publish to the rolling release for their edition and
+architecture - `tahriyne-os-latest`, `tahriyne-os-lite-amd64-latest`,
+`tahriyne-os-lite-i386-latest`. They never touch each other's releases.
 
-Zero-cost notes, since this matters:
-
-- On a **private** repo, GitHub Free includes $12 USD/month of compute
-  (~2,000 Linux minutes) and 500 MB of artifact storage. One ISO build is
-  roughly 40-60 minutes, so a handful of builds a month stay inside the free
-  allowance. Public repos are free and unlimited.
-- The ISO is **not** uploaded as a workflow artifact, because 500 MB of artifact
-  storage cannot hold it.
-- Release assets are free and have no total-size or bandwidth limit, but each
-  file must be **under 2 GiB**. A bookworm XFCE image is close to 3 GB, so the
-  workflow splits it into `tahriyne-os.iso.part0`, `.part1`, … Reassemble with:
-
-      cat tahriyne-os.iso.part* > tahriyne-os.iso
-      sha256sum -c SHA256SUMS
+Zero-cost notes, since this matters: on a private repo GitHub Free includes
+$12/month of compute (~2,000 Linux minutes) and 500 MB of artifact storage; one
+image build is roughly 20-40 minutes. Images are not uploaded as workflow
+artifacts (500 MB cannot hold them); release assets are free but each file must
+be under 2 GiB, which is why the scripts split only above that limit.
 
 ---
 
@@ -218,20 +260,16 @@ Zero-cost notes, since this matters:
 
 You need an 8 GB or larger USB stick. **Everything on the stick is erased.**
 
-Check the download first:
-
-    sha256sum -c SHA256SUMS
-
-Then write it. On Linux (replace `sdX` with your stick, check with `lsblk`):
+Check the download first, then write it. With balenaEtcher, or Rufus in **DD
+mode** (not ISO mode), pick the `.iso` file and flash. On Linux (replace `sdX`
+with your stick, check with `lsblk`):
 
     sudo dd if=tahriyne-os.iso of=/dev/sdX bs=4M status=progress oflag=sync
 
-Or use balenaEtcher, or Rufus in **DD mode** (not ISO mode). Ventoy works too:
-copy the ISO onto the Ventoy stick.
-
 Boot the machine from the stick (F12 / F2 / Del at power-on, depending on the
-machine), pick "Tahriyne OS (live)" for a session without touching the disk, or
-"Install" to put it on the disk with encryption.
+machine), and pick the live session first, before installing anything. The
+installer on the stick can put the system on the disk, with encryption if you
+choose it.
 
 Default live session: user `user`, password `live`.
 
