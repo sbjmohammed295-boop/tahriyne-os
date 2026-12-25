@@ -1,8 +1,7 @@
-# Tahriyne OS — type
+# Tahriyne OS Lite — type
+# Deliberately smaller than the full edition: no fonts-noto-extra (326 MB).
 fonts-inter
 fonts-jetbrains-mono
-fonts-cantarell
-fonts-noto-core
-fonts-noto-extra
-fonts-noto-color-emoji
 fonts-liberation
+fonts-noto-core
+fonts-noto-color-emoji

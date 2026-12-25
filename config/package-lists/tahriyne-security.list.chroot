@@ -1,4 +1,4 @@
-# Tahriyne OS — security defaults
+# Tahriyne OS Lite — security defaults
 ufw
 unattended-upgrades
 apt-listchanges

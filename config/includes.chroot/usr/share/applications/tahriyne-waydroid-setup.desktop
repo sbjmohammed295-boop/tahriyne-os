@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Waydroid — initialisation
-Comment=Download the Android image the first time (about 1 GB)
-Exec=xfce4-terminal --title="Waydroid" --command="sudo tahriyne-waydroid-init"
-Icon=/usr/share/tahriyne/logo-48.png
-Terminal=false
-Categories=System;

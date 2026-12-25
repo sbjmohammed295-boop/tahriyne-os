@@ -1,161 +1,203 @@
 {
-  "version": "1.0",
-  "updated": "2026-12-24",
-  "note": "Curated catalogue for Tahriyne Store. Every package installs from the Debian bookworm repositories configured on the image. Sizes are the full dependency closure measured against the bookworm Packages index, so the real download is smaller for anything already present.",
-  "categories": [
-    {"id": "all", "label": "Tout"},
-    {"id": "image", "label": "Image"},
-    {"id": "video", "label": "Vidéo"},
-    {"id": "pdf", "label": "PDF"},
-    {"id": "office", "label": "Bureautique"},
-    {"id": "media", "label": "Lecture"}
-  ],
-  "apps": [
-    {
-      "id": "gimp",
-      "name": "GIMP",
-      "category": "image",
-      "tagline": "Retouche photo, calques, filtres, export dans tous les formats.",
-      "replaces": "Photoshop",
-      "packages": ["gimp"],
-      "licence": "GPL-3.0+",
-      "size": "≈ 142 Mo",
-      "version": "2.10.34"
-    },
-    {
-      "id": "krita",
-      "name": "Krita",
-      "category": "image",
-      "tagline": "Peinture numérique, illustration, brosses et animation.",
-      "replaces": "Photoshop",
-      "packages": ["krita"],
-      "licence": "GPL-2.0+",
-      "size": "≈ 193 Mo",
-      "version": "5.1.5"
-    },
-    {
-      "id": "inkscape",
-      "name": "Inkscape",
-      "category": "image",
-      "tagline": "Dessin vectoriel SVG : logos, icônes, affiches.",
-      "replaces": "Illustrator",
-      "packages": ["inkscape"],
-      "licence": "GPL-2.0+",
-      "size": "≈ 112 Mo",
-      "version": "1.2.2"
-    },
-    {
-      "id": "kdenlive",
-      "name": "Kdenlive",
-      "category": "video",
-      "tagline": "Montage vidéo multi-pistes, effets, rendu H.264.",
-      "replaces": "Premiere Pro",
-      "packages": ["kdenlive"],
-      "licence": "GPL-2.0+",
-      "size": "≈ 383 Mo",
-      "version": "22.12.3"
-    },
-    {
-      "id": "shotcut",
-      "name": "Shotcut",
-      "category": "video",
-      "tagline": "Montage simple et rapide, beaucoup de formats en entrée.",
-      "replaces": "Premiere Pro",
-      "packages": ["shotcut"],
-      "licence": "GPL-3.0+",
-      "size": "≈ 225 Mo",
-      "version": "22.12.21"
-    },
-    {
-      "id": "obs-studio",
-      "name": "OBS Studio",
-      "category": "video",
-      "tagline": "Enregistrement d'écran, scènes, diffusion en direct.",
-      "replaces": "",
-      "packages": ["obs-studio"],
-      "licence": "GPL-2.0+",
-      "size": "≈ 173 Mo",
-      "version": "29.0.2"
-    },
-    {
-      "id": "davinci-resolve",
-      "name": "DaVinci Resolve",
-      "category": "video",
-      "tagline": "Montage et étalonnage professionnel. Gratuit, mais propriétaire.",
-      "replaces": "Premiere Pro",
-      "packages": [],
-      "manual": true,
-      "manual_note": "Gratuit mais pas libre : Blackmagic demande un compte et fournit un paquet .deb à télécharger soi-même (environ 3 Go). Tahriyne OS ne peut pas l'installer automatiquement.",
-      "url": "https://www.blackmagicdesign.com/products/davinciresolve",
-      "licence": "Propriétaire, gratuit",
-      "size": "≈ 3 Go",
-      "version": ""
-    },
-    {
-      "id": "libreoffice",
-      "name": "LibreOffice",
-      "category": "office",
-      "tagline": "Texte, tableur, présentations : compatible Microsoft Office.",
-      "replaces": "Microsoft Office",
-      "packages": ["libreoffice"],
-      "licence": "MPL-2.0",
-      "size": "≈ 219 Mo",
-      "version": "7.4.7"
-    },
-    {
-      "id": "libreoffice-draw",
-      "name": "LibreOffice Draw",
-      "category": "office",
-      "tagline": "Schémas, plans, affiches et lecture de PDF.",
-      "replaces": "",
-      "packages": ["libreoffice-draw"],
-      "licence": "MPL-2.0",
-      "size": "≈ 152 Mo",
-      "version": "7.4.7"
-    },
-    {
-      "id": "pdfarranger",
-      "name": "PDF Arranger",
-      "category": "pdf",
-      "tagline": "Fusionner, découper, réordonner et pivoter des pages PDF.",
-      "replaces": "Adobe Acrobat (assemblage)",
-      "packages": ["pdfarranger"],
-      "licence": "GPL-3.0+",
-      "size": "≈ 80 Mo",
-      "version": "1.9.2"
-    },
-    {
-      "id": "okular",
-      "name": "Okular",
-      "category": "pdf",
-      "tagline": "Lire, annoter et signer des PDF, avec support des formulaires.",
-      "replaces": "Adobe Acrobat Reader",
-      "packages": ["okular"],
-      "licence": "GPL-2.0+",
-      "size": "≈ 215 Mo",
-      "version": "22.12.3"
-    },
-    {
-      "id": "xournalpp",
-      "name": "Xournal++",
-      "category": "pdf",
-      "tagline": "Écrire et dessiner à la main sur un PDF, au stylet ou à la souris.",
-      "replaces": "",
-      "packages": ["xournalpp"],
-      "licence": "GPL-2.0+",
-      "size": "≈ 75 Mo",
-      "version": "1.1.3"
-    },
-    {
-      "id": "vlc",
-      "name": "VLC",
-      "category": "media",
-      "tagline": "Lit à peu près tous les formats audio et vidéo, sans codecs à installer.",
-      "replaces": "",
-      "packages": ["vlc"],
-      "licence": "GPL-2.0+",
-      "size": "≈ 139 Mo",
-      "version": "3.0.23"
-    }
-  ]
+ "version": "1.0",
+ "updated": "2026-12-24",
+ "note": "Curated catalogue for Tahriyne Store. Every package installs from the Debian bookworm repositories configured on the image. Sizes are the full dependency closure measured against the bookworm Packages index, so the real download is smaller for anything already present.",
+ "categories": [
+  {
+   "id": "all",
+   "label": "Tout"
+  },
+  {
+   "id": "image",
+   "label": "Image"
+  },
+  {
+   "id": "video",
+   "label": "Vidéo"
+  },
+  {
+   "id": "pdf",
+   "label": "PDF"
+  },
+  {
+   "id": "office",
+   "label": "Bureautique"
+  },
+  {
+   "id": "media",
+   "label": "Lecture"
+  }
+ ],
+ "apps": [
+  {
+   "id": "gimp",
+   "name": "GIMP",
+   "category": "image",
+   "tagline": "Retouche photo, calques, filtres, export dans tous les formats.",
+   "replaces": "Photoshop",
+   "packages": [
+    "gimp"
+   ],
+   "licence": "GPL-3.0+",
+   "size": "≈ 142 Mo",
+   "version": "2.10.34"
+  },
+  {
+   "id": "krita",
+   "name": "Krita",
+   "category": "image",
+   "tagline": "Peinture numérique, illustration, brosses et animation.",
+   "replaces": "Photoshop",
+   "packages": [
+    "krita"
+   ],
+   "licence": "GPL-2.0+",
+   "size": "≈ 193 Mo",
+   "version": "5.1.5"
+  },
+  {
+   "id": "inkscape",
+   "name": "Inkscape",
+   "category": "image",
+   "tagline": "Dessin vectoriel SVG : logos, icônes, affiches.",
+   "replaces": "Illustrator",
+   "packages": [
+    "inkscape"
+   ],
+   "licence": "GPL-2.0+",
+   "size": "≈ 112 Mo",
+   "version": "1.2.2"
+  },
+  {
+   "id": "kdenlive",
+   "name": "Kdenlive",
+   "category": "video",
+   "tagline": "Montage vidéo multi-pistes, effets, rendu H.264.",
+   "replaces": "Premiere Pro",
+   "packages": [
+    "kdenlive"
+   ],
+   "licence": "GPL-2.0+",
+   "size": "≈ 383 Mo",
+   "version": "22.12.3"
+  },
+  {
+   "id": "shotcut",
+   "name": "Shotcut",
+   "category": "video",
+   "tagline": "Montage simple et rapide, beaucoup de formats en entrée.",
+   "replaces": "Premiere Pro",
+   "packages": [
+    "shotcut"
+   ],
+   "licence": "GPL-3.0+",
+   "size": "≈ 225 Mo",
+   "version": "22.12.21"
+  },
+  {
+   "id": "obs-studio",
+   "name": "OBS Studio",
+   "category": "video",
+   "tagline": "Enregistrement d'écran, scènes, diffusion en direct.",
+   "replaces": "",
+   "packages": [
+    "obs-studio"
+   ],
+   "licence": "GPL-2.0+",
+   "size": "≈ 173 Mo",
+   "version": "29.0.2"
+  },
+  {
+   "id": "davinci-resolve",
+   "name": "DaVinci Resolve",
+   "category": "video",
+   "tagline": "Montage et étalonnage professionnel. Gratuit, mais propriétaire.",
+   "replaces": "Premiere Pro",
+   "packages": [],
+   "manual": true,
+   "manual_note": "Gratuit mais pas libre : Blackmagic demande un compte et fournit un paquet .deb à télécharger soi-même (environ 3 Go). Tahriyne OS ne peut pas l'installer automatiquement.",
+   "url": "https://www.blackmagicdesign.com/products/davinciresolve",
+   "licence": "Propriétaire, gratuit",
+   "size": "≈ 3 Go",
+   "version": ""
+  },
+  {
+   "id": "libreoffice",
+   "name": "LibreOffice",
+   "category": "office",
+   "tagline": "Texte, tableur, présentations : compatible Microsoft Office.",
+   "replaces": "Microsoft Office",
+   "packages": [
+    "libreoffice"
+   ],
+   "licence": "MPL-2.0",
+   "size": "≈ 219 Mo",
+   "version": "7.4.7"
+  },
+  {
+   "id": "libreoffice-draw",
+   "name": "LibreOffice Draw",
+   "category": "office",
+   "tagline": "Schémas, plans, affiches et lecture de PDF.",
+   "replaces": "",
+   "packages": [
+    "libreoffice-draw"
+   ],
+   "licence": "MPL-2.0",
+   "size": "≈ 152 Mo",
+   "version": "7.4.7"
+  },
+  {
+   "id": "pdfarranger",
+   "name": "PDF Arranger",
+   "category": "pdf",
+   "tagline": "Fusionner, découper, réordonner et pivoter des pages PDF.",
+   "replaces": "Adobe Acrobat (assemblage)",
+   "packages": [
+    "pdfarranger"
+   ],
+   "licence": "GPL-3.0+",
+   "size": "≈ 80 Mo",
+   "version": "1.9.2"
+  },
+  {
+   "id": "okular",
+   "name": "Okular",
+   "category": "pdf",
+   "tagline": "Lire, annoter et signer des PDF, avec support des formulaires.",
+   "replaces": "Adobe Acrobat Reader",
+   "packages": [
+    "okular"
+   ],
+   "licence": "GPL-2.0+",
+   "size": "≈ 215 Mo",
+   "version": "22.12.3"
+  },
+  {
+   "id": "xournalpp",
+   "name": "Xournal++",
+   "category": "pdf",
+   "tagline": "Écrire et dessiner à la main sur un PDF, au stylet ou à la souris.",
+   "replaces": "",
+   "packages": [
+    "xournalpp"
+   ],
+   "licence": "GPL-2.0+",
+   "size": "≈ 75 Mo",
+   "version": "1.1.3"
+  },
+  {
+   "id": "vlc",
+   "name": "VLC",
+   "category": "media",
+   "tagline": "Lit à peu près tous les formats audio et vidéo, sans codecs à installer.",
+   "replaces": "",
+   "packages": [
+    "vlc"
+   ],
+   "licence": "GPL-2.0+",
+   "size": "≈ 139 Mo",
+   "version": "3.0.23"
+  }
+ ]
 }

@@ -1,0 +1,6 @@
+# Tahriyne OS Lite — firmware
+# Kept: without it, Wi-Fi does not work on real machines.
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+firmware-misc-nonfree

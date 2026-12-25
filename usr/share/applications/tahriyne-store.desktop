@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Tahriyne Store
+Name[fr]=Boutique Tahriyne
+Comment=Installer des logiciels libres depuis les dépôts Debian
+Comment[fr]=Installer des logiciels libres depuis les dépôts Debian
+Exec=/usr/local/bin/tahriyne-store
+Icon=tahriyne-logo
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;logiciels;install;apps;
+StartupWMClass=tahriyne-store

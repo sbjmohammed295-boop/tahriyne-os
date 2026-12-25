@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tahriyne OS — shrink and de-identify the image.
+# Tahriyne OS Lite — shrink and de-identify the image.
 set -e
 
 apt-get -y autoremove --purge >/dev/null 2>&1 || true
@@ -10,7 +10,6 @@ rm -rf /var/lib/apt/lists/* \
        /var/cache/apt/*.bin \
        /tmp/* /var/tmp/* 2>/dev/null || true
 
-# fresh identity on every install
 : > /etc/machine-id || true
 rm -f /var/lib/dbus/machine-id || true
 
