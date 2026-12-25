@@ -3,7 +3,7 @@
 set -e
 
 apt-get -y autoremove --purge >/dev/null 2>&1 || true
-apt-get clean
+apt-get clean || true
 
 rm -rf /var/lib/apt/lists/* \
        /var/cache/apt/archives/*.deb \
@@ -11,8 +11,8 @@ rm -rf /var/lib/apt/lists/* \
        /tmp/* /var/tmp/* 2>/dev/null || true
 
 # fresh identity on every install
-: > /etc/machine-id
-rm -f /var/lib/dbus/machine-id
+: > /etc/machine-id || true
+rm -f /var/lib/dbus/machine-id || true
 
 find /var/log -type f -exec truncate -s 0 {} + 2>/dev/null || true
 

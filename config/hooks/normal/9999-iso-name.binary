@@ -1,16 +1,32 @@
 #!/bin/sh
-# Tahriyne OS — give the ISO its final name next to the build output.
-set -e
+# Tahriyne OS — give the finished image its own name.
+#
+# live-build runs binary hooks with binary/ as the working directory, and this
+# version writes the .iso one level up, in the project root. So look in both
+# places, rename whatever image is there, and never fail the build: the
+# publishing step globs for *.iso, which makes the name cosmetic.
+set -u
 
-cd binary
+NAME="tahriyne-os-1.0-atlas-amd64.iso"
+found=0
 
-for f in *.hybrid.iso *.iso; do
-    [ -e "$f" ] || continue
+for f in ./*.iso ../*.iso; do
+    [ -f "$f" ] || continue
+    found=1
     case "$f" in
-        tahriyne-os-*) continue ;;
+        *"/$NAME") continue ;;
     esac
-    mv "$f" "tahriyne-os-1.0-atlas-amd64.iso"
-    break
+    if [ -d "$(dirname "$f")/$NAME" ]; then
+        echo "W: $(dirname "$f")/$NAME is a directory; leaving $f alone" >&2
+        continue
+    fi
+    if mv -f "$f" "$(dirname "$f")/$NAME" 2>/dev/null; then
+        echo "I: image renamed: $f -> $NAME"
+    else
+        echo "W: could not rename $f; keeping the name live-build gave it" >&2
+    fi
 done
+
+[ "$found" = 1 ] || echo "W: no .iso to rename here; leaving names untouched" >&2
 
 exit 0

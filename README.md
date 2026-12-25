@@ -58,6 +58,9 @@ Read this before flashing anything.
 2. **Waydroid needs a first-run download.** The image ships Waydroid itself but
    not the Android system image (~1 GB, downloaded once by
    `tahriyne-waydroid-setup`). Until then the Android launcher explains what to do.
+   If the firewall step could not be applied at build time (ufw inside a build
+   chroot), `/usr/share/tahriyne/security-defaults-incomplete` lists what
+   failed; the image is still produced and the file says what to re-apply.
    If Waydroid could not be installed at build time, the hook writes
    `/usr/share/tahriyne/waydroid-unavailable` with the reason, removes the
    launchers that would point at nothing, and the build still produces an image:
@@ -142,6 +145,8 @@ download. The store says so and opens their page; it does not pretend.
 | Waydroid resolution | `apt-get -s install waydroid` against bookworm + repo.waydro.id resolves and picks 1.6.3; adding `waydroid-sensors` fails on `libsensorfw-qt5-plugins`, which is why it is not installed |
 | Dock launchers | all nine point at desktop files that exist in the actual bookworm packages (XFCE 4.18 renamed four of them to `org.xfce.*`) |
 | Waydroid hook failure paths | key download failure, wrong fingerprint and a failed `apt-get install` each leave a marker, remove the dead entries and exit 0 |
+| ISO rename hook | driven the way live-build runs it (cwd = `binary/`) in five cases: image in the project root, image in `binary/`, image already named, no image, rename blocked by a directory. Renames where it can, warns where it cannot, exits 0 every time |
+| Firewall hook | a failing `ufw` records each failed step in a marker and the hook still exits 0 |
 | Store catalogue | 13 entries; every `apt` package exists in the bookworm index and all of its direct dependencies resolve there |
 | Store app | runs; rendered and inspected in all three states (all apps, a category, a search); `dpkg-query` state detection confirmed on a package that is installed here |
 | Store install command | printed for every entry by the app's own self-test; not executed on a running image |

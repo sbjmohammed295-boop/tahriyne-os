@@ -2,10 +2,19 @@
 # Tahriyne OS — security defaults.
 set -e
 
-# --- firewall: nothing inbound, everything outbound
-ufw --force default deny incoming
-ufw --force default allow outgoing
-ufw --force enable
+# --- firewall: nothing inbound, everything outbound.
+# ufw can fail inside a build chroot (no running systemd, iptables quirks).
+# That must not sink an otherwise finished image: record it and carry on.
+SEC_MARKER=/usr/share/tahriyne/security-defaults-incomplete
+rm -f "$SEC_MARKER"
+ufw_fail() {
+    echo "W: firewall default not applied: $*" >&2
+    mkdir -p "$(dirname "$SEC_MARKER")"
+    printf 'ufw step failed: %s\n' "$*" >> "$SEC_MARKER"
+}
+ufw --force default deny incoming || ufw_fail "default deny incoming"
+ufw --force default allow outgoing || ufw_fail "default allow outgoing"
+ufw --force enable || ufw_fail "enable"
 
 # --- unattended security upgrades only (not full upgrades)
 cat > /etc/apt/apt.conf.d/51tahriyne-periodic <<'CONF'
