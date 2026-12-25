@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=أدوات
+Name[fr]=Outils
+Comment=أدوات تُنصّب بضغطة: تواصل، VPN، برمجة، أمن وشبكة، مونتاج
+Comment[fr]=Outils à installer en un clic : communication, VPN, programmation, sécurité, montage
+Exec=env TAHRIYNE_STORE_START_CATEGORY=tools /usr/local/bin/tahriyne-store
+Icon=tahriyne-logo
+Terminal=false
+Categories=System;PackageManager;
+Keywords=tools;outils;أدوات;vpn;nmap;vscode;whatsapp;
+StartupWMClass=tahriyne-store

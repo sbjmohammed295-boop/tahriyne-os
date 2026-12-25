@@ -1,0 +1,353 @@
+#!/bin/bash
+# Tahriyne OS — the setup helper behind the "أدوات" (tools) tiles in the store.
+#
+#   tahriyne-tool-setup --list                 the ids this script can handle
+#   tahriyne-tool-setup <id> install           install / configure one tool
+#   tahriyne-tool-setup <id> remove            undo what install added
+#
+# The store runs this through pkexec (root) for anything that touches apt, a
+# vendor repository, Waydroid or a system group, and as the user (no password)
+# for the web-app launchers. Every step is printed as it happens: the store
+# shows this output in its log window, so nothing is silent.
+#
+# Third-party repositories are added with their signing key pinned by
+# fingerprint, the same rule the Waydroid hook uses. If a key does not match,
+# the repository is not added.
+set -u
+
+STATE=/var/lib/tahriyne/tools
+CACHE=/var/cache/tahriyne-tools
+KEYRINGS=/usr/share/keyrings
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n[%s] %s\n' "$1" "$2"; }
+die() { printf '\nERREUR : %s\n' "$*" >&2; exit 1; }
+
+# Who asked for this? pkexec sets PKEXEC_UID; sudo sets SUDO_USER.
+invoking_user() {
+    if [ -n "${PKEXEC_UID:-}" ]; then
+        getent passwd "$PKEXEC_UID" | cut -d: -f1
+    elif [ -n "${SUDO_USER:-}" ]; then
+        printf '%s\n' "$SUDO_USER"
+    else
+        printf '%s\n' "${USER:-root}"
+    fi
+}
+
+need_root() {
+    if [ "$(id -u)" -ne 0 ]; then
+        die "cette action doit tourner en root (le store le fait via pkexec)"
+    fi
+}
+
+mark_installed() { mkdir -p "$STATE"; : > "$STATE/$1.installed"; }
+unmark() { rm -f "$STATE/$1.installed"; }
+
+# --------------------------------------------------------------------- repos
+# add_repo <name> <key-url> <fingerprint> <apt-line>
+add_repo() {
+    local name="$1" keyurl="$2" fpr="$3" line="$4"
+    local tmp keyring="/etc/apt/sources.list.d/tahriyne-$name.list"
+    tmp=$(mktemp)
+    say "Clé du dépôt $name : $keyurl"
+    curl -fsSL --retry 3 -o "$tmp" "$keyurl" || { rm -f "$tmp"; die "téléchargement de la clé $name impossible"; }
+    local got
+    got=$(gpg --show-keys --with-colons "$tmp" 2>/dev/null | awk -F: '/^fpr:/ {print $10; exit}')
+    if [ "$got" != "$fpr" ]; then
+        rm -f "$tmp"
+        die "empreinte de la clé $name = '$got', attendue '$fpr' : dépôt refusé"
+    fi
+    gpg --dearmor < "$tmp" > "$KEYRINGS/tahriyne-$name.gpg" || { rm -f "$tmp"; die "clé $name illisible"; }
+    chmod 0644 "$KEYRINGS/tahriyne-$name.gpg"
+    rm -f "$tmp"
+    printf '%s\n' "$line" > "$keyring"
+    say "Dépôt ajouté : $keyring"
+    apt-get update || die "apt-get update a échoué après l'ajout du dépôt $name"
+}
+
+drop_repo() {
+    local name="$1"
+    rm -f "/etc/apt/sources.list.d/tahriyne-$name.list" "$KEYRINGS/tahriyne-$name.gpg"
+    apt-get update || say "attention : apt-get update a échoué après le retrait du dépôt $name"
+}
+
+# ------------------------------------------------------------------ web apps
+# webapp <id> <url> <label> <icon>
+webapp() {
+    local id="$1" url="$2" label="$3" icon="${4:-web-browser}"
+    local short="${id#webapp-}"
+    local dir="$HOME/.local/share/applications"
+    local profile="$HOME/.tahriyne/webapps/$short"
+    mkdir -p "$dir" "$profile"
+    cat > "$dir/tahriyne-tool-$short.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=$label
+Comment=Ouvre $url dans sa propre fenêtre Firefox
+Exec=firefox-esr --new-instance --profile $profile $url
+Icon=$icon
+Terminal=false
+Categories=Network;
+StartupNotify=true
+DESKTOP
+    say "Lanceur créé : $dir/tahriyne-tool-$short.desktop"
+    say "Profil Firefox dédié (connexion gardée ici) : $profile"
+}
+
+webapp_remove() {
+    local id="$1" short="${1#webapp-}"
+    rm -f "$HOME/.local/share/applications/tahriyne-tool-$short.desktop"
+    say "Lanceur retiré. Les données du site restent dans ~/.tahriyne/webapps/$short"
+}
+
+# ------------------------------------------------------------------- Waydroid
+ensure_waydroid() {
+    if [ -e /usr/share/tahriyne/waydroid-unavailable ] || ! command -v waydroid >/dev/null 2>&1; then
+        say "Waydroid n'est pas dans cette image : les applications Android ne peuvent pas s'installer ici."
+        [ -e /usr/share/tahriyne/waydroid-unavailable ] && cat /usr/share/tahriyne/waydroid-unavailable
+        return 1
+    fi
+    if ! lsmod 2>/dev/null | grep -q '^binder_linux'; then
+        modprobe binder_linux 2>/dev/null || say "note : binder_linux pas encore chargé (un redémarrage peut être nécessaire)"
+    fi
+    if [ ! -f /var/lib/waydroid/images/system.img ]; then
+        say "Android n'est pas encore installé : téléchargement de l'image (~1 Go), c'est la partie longue."
+        waydroid init -s GAPPS || return 1
+    else
+        say "Image Android déjà présente."
+    fi
+    systemctl enable --now waydroid-container 2>/dev/null || say "note : waydroid-container n'a pas pu être activé"
+    return 0
+}
+
+start_session() {
+    local user="$1"
+    if pgrep -u "$user" -f 'waydroid session' >/dev/null 2>&1; then
+        say "Session Android déjà lancée pour $user."
+        return 0
+    fi
+    say "Démarrage de la session Android pour $user…"
+    su - "$user" -c 'nohup waydroid session start >"$HOME/.tahriyne-waydroid-session.log" 2>&1 &' 2>/dev/null \
+        || runuser -u "$user" -- nohup waydroid session start >/tmp/waydroid-session.log 2>&1 &
+    sleep 10
+}
+
+user_desktop_entry() {
+    local user="$1" id="$2" name="$3" exec="$4" icon="${5:-application-x-executable}"
+    local home
+    home=$(getent passwd "$user" | cut -d: -f6)
+    mkdir -p "$home/.local/share/applications"
+    cat > "$home/.local/share/applications/tahriyne-tool-$id.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=$name
+Exec=$exec
+Icon=$icon
+Terminal=false
+Categories=Network;
+DESKTOP
+    chown -R "$user":"$user" "$home/.local/share/applications" "$home/.tahriyne" 2>/dev/null || true
+    say "Lanceur créé pour $user : $name"
+}
+
+# ------------------------------------------------------------------- handlers
+install_whatsapp() {
+    need_root
+    local user apk
+    user=$(invoking_user)
+    step 1/4 "Android (Waydroid)"
+    ensure_waydroid || die "Waydroid indisponible : WhatsApp n'a pas été installé"
+    start_session "$user"
+    step 2/4 "Téléchargement de l'APK officiel (whatsapp.com, ~177 Mo)"
+    mkdir -p "$CACHE"
+    apk="$CACHE/WhatsApp.apk"
+    curl -fL --retry 3 --progress-bar -o "$apk" https://www.whatsapp.com/android/current/WhatsApp.apk \
+        || die "téléchargement de l'APK impossible"
+    local size
+    size=$(stat -c%s "$apk")
+    [ "$size" -gt 50000000 ] || die "le fichier téléchargé fait $size octets : ce n'est pas un APK"
+    head -c4 "$apk" | grep -q 'PK' || die "le fichier téléchargé n'est pas une archive APK"
+    say "APK : $(sha256sum "$apk" | cut -d' ' -f1)"
+    step 3/4 "Installation dans Android"
+    waydroid app install "$apk" || die "waydroid app install a échoué (session Android pas prête ?)"
+    step 4/4 "Lanceur"
+    user_desktop_entry "$user" whatsapp "WhatsApp" "waydroid app launch com.whatsapp" "whatsapp"
+    mark_installed whatsapp
+    say "WhatsApp est installé. Il apparaît aussi dans le menu Android de Waydroid."
+}
+
+remove_whatsapp() {
+    need_root
+    local user
+    user=$(invoking_user)
+    if command -v waydroid >/dev/null 2>&1; then
+        waydroid app remove com.whatsapp || say "note : waydroid n'a pas pu retirer l'application (session arrêtée ?)"
+    fi
+    rm -f "$(getent passwd "$user" | cut -d: -f6)/.local/share/applications/tahriyne-tool-whatsapp.desktop"
+    unmark whatsapp
+    say "WhatsApp retiré. Android (Waydroid) et son image restent en place."
+}
+
+install_protonvpn() {
+    need_root
+    step 1/3 "Dépôt officiel Proton"
+    add_repo proton https://repo.protonvpn.com/debian/public_key.asc \
+        84B0D3492C76C9C6F5873C18EDA3E22630349F1C \
+        "deb [signed-by=$KEYRINGS/tahriyne-proton.gpg] https://repo.protonvpn.com/debian stable main"
+    step 2/3 "Client ProtonVPN"
+    DEBIAN_FRONTEND=gnome apt-get install -y proton-vpn-gnome-desktop \
+        || die "installation de proton-vpn-gnome-desktop impossible"
+    step 3/3 "Compte"
+    say "Ouvre « ProtonVPN » dans le menu et connecte-toi avec un compte Proton gratuit."
+    mark_installed protonvpn
+}
+
+remove_protonvpn() {
+    need_root
+    apt-get purge -y proton-vpn-gnome-desktop || say "note : le paquet n'était plus installé"
+    drop_repo proton
+    unmark protonvpn
+    say "ProtonVPN retiré, dépôt et clé supprimés."
+}
+
+install_cloudflare_warp() {
+    need_root
+    step 1/3 "Dépôt officiel Cloudflare"
+    add_repo cloudflare https://pkg.cloudflareclient.com/pubkey.gpg \
+        C068A2B5771775193CBE1F2F6E2DD2174FA1C3BA \
+        "deb [signed-by=$KEYRINGS/tahriyne-cloudflare.gpg] https://pkg.cloudflareclient.com/ bookworm main"
+    step 2/3 "Client WARP"
+    DEBIAN_FRONTEND=gnome apt-get install -y cloudflare-warp || die "installation de cloudflare-warp impossible"
+    step 3/3 "Enregistrement"
+    say "Termine avec : warp-cli registration new   (puis : warp-cli connect)"
+    mark_installed cloudflare-warp
+}
+
+remove_cloudflare_warp() {
+    need_root
+    apt-get purge -y cloudflare-warp || say "note : le paquet n'était plus installé"
+    drop_repo cloudflare
+    unmark cloudflare-warp
+    say "Cloudflare WARP retiré, dépôt et clé supprimés."
+}
+
+install_vscode() {
+    need_root
+    step 1/3 "Dépôt officiel Microsoft"
+    add_repo microsoft https://packages.microsoft.com/keys/microsoft.asc \
+        BC528686B50D79E339D3721CEB3E94ADBE1229CF \
+        "deb [arch=amd64 signed-by=$KEYRINGS/tahriyne-microsoft.gpg] https://packages.microsoft.com/repos/code stable main"
+    step 2/3 "VS Code"
+    DEBIAN_FRONTEND=gnome apt-get install -y code || die "installation de code impossible"
+    step 3/3 "Fin"
+    say "VS Code est dans le menu (commande : code)."
+    mark_installed vscode
+}
+
+remove_vscode() {
+    need_root
+    apt-get purge -y code || say "note : le paquet n'était plus installé"
+    drop_repo microsoft
+    unmark vscode
+    say "VS Code retiré, dépôt et clé Microsoft supprimés."
+}
+
+install_wireshark() {
+    need_root
+    local user
+    user=$(invoking_user)
+    step 1/2 "Groupe wireshark"
+    # Le paquet crée le groupe ; on y ajoute l'utilisateur pour capturer sans root.
+    if getent group wireshark >/dev/null 2>&1; then
+        usermod -aG wireshark "$user" && say "$user ajouté au groupe wireshark (effectif à la prochaine session)."
+    else
+        say "note : le groupe wireshark n'existe pas encore, rien à ajouter."
+    fi
+    step 2/2 "Fin"
+    mark_installed wireshark
+}
+
+remove_wireshark() {
+    need_root
+    local user
+    user=$(invoking_user)
+    if getent group wireshark >/dev/null 2>&1; then
+        gpasswd -d "$user" wireshark >/dev/null 2>&1 || true
+    fi
+    unmark wireshark
+    say "Utilisateur retiré du groupe wireshark. Le paquet est retiré par le store."
+}
+
+install_ollama() {
+    need_root
+    step 1/2 "Installateur officiel Ollama (ollama.com/install.sh)"
+    say "Ce script vient d'Ollama : il installe le binaire dans /usr/local et un service systemd."
+    curl -fsSL https://ollama.com/install.sh | sh || die "l'installateur Ollama a échoué"
+    step 2/2 "Premier modèle"
+    say "Ensuite, dans un terminal : ollama run llama3.2   (le modèle fait 2 Go)"
+    mark_installed ollama
+}
+
+remove_ollama() {
+    need_root
+    if command -v ollama >/dev/null 2>&1; then
+        systemctl stop ollama 2>/dev/null || true
+        systemctl disable ollama 2>/dev/null || true
+    fi
+    rm -f /usr/local/bin/ollama /etc/systemd/system/ollama.service
+    systemctl daemon-reload 2>/dev/null || true
+    unmark ollama
+    say "Ollama retiré. Les modèles téléchargés restent dans /usr/share/ollama et ~/.ollama"
+}
+
+# ----------------------------------------------------------------------- main
+ACTION="${2:-install}"
+ID="${1:-}"
+
+case "$ID" in
+    --list)
+        printf '%s\n' whatsapp webapp-facebook webapp-messenger protonvpn \
+            cloudflare-warp vscode wireshark ollama
+        exit 0
+        ;;
+    webapp-facebook|webapp-messenger)
+        # Pas de root : ces entrées n'écrivent qu'un lanceur dans le dossier de l'utilisateur.
+        case "$ID" in
+            webapp-facebook) url="https://www.facebook.com"; label="Facebook" ;;
+            webapp-messenger) url="https://www.messenger.com"; label="Messenger" ;;
+        esac
+        if [ "$ACTION" = remove ]; then
+            webapp_remove "$ID"
+        else
+            webapp "$ID" "$url" "$label" "firefox-esr"
+            say "Facebook et Messenger demandent une connexion dans la fenêtre : elle est gardée dans le profil dédié."
+        fi
+        exit 0
+        ;;
+esac
+
+case " $ID " in
+    " whatsapp "|" protonvpn "|" cloudflare-warp "|" vscode "|" wireshark "|" ollama ") ;;
+    *) die "entrée inconnue : '$ID' (voir --list)" ;;
+esac
+
+need_root
+
+case "$ID:$ACTION" in
+    whatsapp:install) install_whatsapp ;;
+    whatsapp:remove) remove_whatsapp ;;
+    protonvpn:install) install_protonvpn ;;
+    protonvpn:remove) remove_protonvpn ;;
+    cloudflare-warp:install) install_cloudflare_warp ;;
+    cloudflare-warp:remove) remove_cloudflare_warp ;;
+    vscode:install) install_vscode ;;
+    vscode:remove) remove_vscode ;;
+    wireshark:install) install_wireshark ;;
+    wireshark:remove) remove_wireshark ;;
+    ollama:install) install_ollama ;;
+    ollama:remove) remove_ollama ;;
+    *) die "entrée inconnue : '$ID' (voir --list)" ;;
+esac
+
+say ""
+say "Terminé : $ID ($ACTION)."
