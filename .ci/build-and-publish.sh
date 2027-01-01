@@ -116,7 +116,7 @@ BOOT_RESULT=failed
 BOOT_NOTE=""
 
 qemu-system-x86_64 \
-    -machine pc -m 2048 -smp 2 -no-reboot \
+    -machine pc -m 3072 -smp 4 -no-reboot \
     -cdrom tahriyne-os-zellige.iso -boot d \
     -display none -vga std \
     -serial file:/tmp/serial.log \
@@ -135,7 +135,10 @@ for i in $(seq 1 8); do
     mon "sendkey ret"
 done
 
-# the desktop announces itself on the console when the session is up
+# Two independent ways to know the desktop is up, because the first run taught
+# us that one is not enough: the session writes a marker line, and the
+# framebuffer is probed for the bar's accent colour. The probe does not depend
+# on anything inside the guest being able to reach a tty.
 WAITED=0
 while [ "$WAITED" -lt 2400 ]; do
     if grep -q ZELLIGE_DESKTOP_READY /tmp/serial.log 2>/dev/null; then
@@ -145,6 +148,15 @@ while [ "$WAITED" -lt 2400 ]; do
     if ! kill -0 "$QEMU_PID" 2>/dev/null; then
         BOOT_NOTE="QEMU exited before the desktop came up"
         break
+    fi
+    if [ "$WAITED" -ge 90 ] && [ $((WAITED % 60)) -eq 0 ]; then
+        mon "screendump /tmp/probe.ppm"
+        sleep 2
+        if [ -f /tmp/probe.ppm ] && python3 .ci/desktop-visible.py /tmp/probe.ppm; then
+            BOOT_RESULT=ready
+            BOOT_NOTE="seen in the framebuffer"
+            break
+        fi
     fi
     sleep 15
     WAITED=$((WAITED + 15))

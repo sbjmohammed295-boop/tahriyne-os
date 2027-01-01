@@ -150,12 +150,30 @@ def kernel_version():
 
 
 def firewall_state():
+    """ACTIVE / OFF, read where it can be read without root.
+
+    `ufw status` wants root and answers "you need to be root" to the session
+    user, which is how the bar ended up showing a question mark. The switch
+    itself lives in /etc/ufw/ufw.conf.
+    """
+    try:
+        with open("/etc/ufw/ufw.conf", "r") as fh:
+            for line in fh:
+                if line.strip().startswith("ENABLED="):
+                    return "ACTIVE" if line.split("=", 1)[1].strip().lower() in (
+                        "yes", "true", "1") else "OFF"
+    except OSError:
+        pass
     try:
         out = subprocess.run(["ufw", "status"], capture_output=True, text=True,
                              timeout=4).stdout
-        return "ACTIVE" if "Status: active" in out else "OFF"
+        if "Status: active" in out:
+            return "ACTIVE"
+        if "Status: inactive" in out:
+            return "OFF"
     except (OSError, subprocess.SubprocessError):
-        return "?"
+        pass
+    return "?"
 
 
 def agent_state():
@@ -419,6 +437,11 @@ class ZelligeShell(Gtk.Application):
         return True
 
     def do_activate(self):
+        # The session runs in Arabic, and GTK mirrors widget packing in an RTL
+        # locale: the bar came out backwards (brand on the right, meters on the
+        # left). The mockup, and every instrument panel like it, reads left to
+        # right; Arabic text inside the labels still shapes and orders correctly.
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.LTR)
         self.install_css()
         screen = Gdk.Screen.get_default()
         self.sw = screen.get_width()
@@ -670,9 +693,10 @@ class ZelligeShell(Gtk.Application):
 
     # --------------------------------------------------------------------- HUD
     def build_hud(self):
-        win = self.make_window(Gdk.WindowTypeHint.DESKTOP)
+        win = self.make_window(Gdk.WindowTypeHint.NORMAL)
         win.set_keep_below(True)
         win.set_accept_focus(False)
+        win.set_focus_on_map(False)
         width = 300
         height = 430
         win.set_size_request(width, height)
