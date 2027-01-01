@@ -71,6 +71,24 @@ for f in /usr/local/bin/tahriyne-*; do
 done
 chmod 0755 /usr/local/lib/tahriyne/agent_core.py 2>/dev/null || true
 
+# --- boot diagnostic: the CI boot test needs to know whether the session came
+# up, and why not when it did not. Writes only to a serial port.
+cat > /etc/systemd/system/tahriyne-diag.service <<'UNIT'
+[Unit]
+Description=Tahriyne Zellige session check
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tahriyne-diag
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl enable tahriyne-diag.service >/dev/null 2>&1 || fail "enable tahriyne-diag"
+
 # --- the wall the user meets first: say what this edition is
 cat > /usr/share/tahriyne/zellige-readme.txt <<'README'
 Tahriyne OS Zellige

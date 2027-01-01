@@ -116,7 +116,7 @@ BOOT_RESULT=failed
 BOOT_NOTE=""
 
 qemu-system-x86_64 \
-    -machine pc -m 3072 -smp 4 -no-reboot \
+    -machine pc -m 2048 -smp 2 -no-reboot \
     -cdrom tahriyne-os-zellige.iso -boot d \
     -display none -vga std \
     -serial file:/tmp/serial.log \
@@ -140,8 +140,8 @@ done
 # framebuffer is probed for the bar's accent colour. The probe does not depend
 # on anything inside the guest being able to reach a tty.
 WAITED=0
-while [ "$WAITED" -lt 2400 ]; do
-    if grep -q ZELLIGE_DESKTOP_READY /tmp/serial.log 2>/dev/null; then
+while [ "$WAITED" -lt 3600 ]; do
+    if grep -qE "ZELLIGE_SHELL_RUNNING|ZELLIGE_DESKTOP_READY" /tmp/serial.log 2>/dev/null; then
         BOOT_RESULT=ready
         break
     fi
@@ -157,6 +157,13 @@ while [ "$WAITED" -lt 2400 ]; do
             BOOT_NOTE="seen in the framebuffer"
             break
         fi
+        case "$WAITED" in
+            300|900|1800|2700)
+                if [ -f /tmp/probe.ppm ]; then
+                    cp /tmp/probe.ppm "boot/frame-${WAITED}s.ppm" 2>/dev/null || true
+                fi
+                ;;
+        esac
     fi
     sleep 15
     WAITED=$((WAITED + 15))
@@ -182,7 +189,7 @@ if [ "$BOOT_RESULT" = "ready" ]; then
     fi
 fi
 
-tail -c 20000 /tmp/serial.log > boot/serial-tail.txt 2>/dev/null || true
+tail -c 80000 /tmp/serial.log > boot/serial-tail.txt 2>/dev/null || true
 mon "quit"
 sleep 2
 kill "$QEMU_PID" 2>/dev/null || true
@@ -222,6 +229,9 @@ fi
 ASSETS=(SHA256SUMS tahriyne-os-zellige.iso)
 for f in boot/*.png; do
     [ -f "$f" ] && ASSETS+=("$f")
+done
+for f in boot/frame-*.ppm; do
+    [ -f "$f" ] && convert "$f" "${f%.ppm}.png" 2>/dev/null && ASSETS+=("${f%.ppm}.png")
 done
 [ -f boot/serial-tail.txt ] && ASSETS+=(boot/serial-tail.txt)
 

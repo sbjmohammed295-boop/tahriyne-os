@@ -1,0 +1,48 @@
+#!/bin/sh
+# Is the Zellige session actually up? And if not, why?
+#
+# Runs once per boot, after graphical.target. It polls for the shell process
+# and, as soon as it is there, prints ZELLIGE_SHELL_RUNNING on the serial port
+# (the CI boot test watches for that line). If after ten minutes the shell is
+# still not running, it prints what the machine thinks is wrong: failed units,
+# lightdm's state, the X sockets, the tail of the X log and the session units.
+#
+# The whole thing writes only to /dev/ttyS0, so on a machine with no serial
+# port it does nothing at all.
+SERIAL=/dev/ttyS0
+[ -w "$SERIAL" ] || exit 0
+
+emit() { printf '%s\n' "$*" >> "$SERIAL" 2>/dev/null || true; }
+
+i=0
+while [ "$i" -lt 20 ]; do
+    if pgrep -f tahriyne-zellige-shell >/dev/null 2>&1; then
+        emit "ZELLIGE_SHELL_RUNNING $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+        exit 0
+    fi
+    sleep 30
+    i=$((i + 1))
+done
+
+{
+    echo "=== ZELLIGE DIAG: the shell is not running after 10 minutes ==="
+    date -u
+    echo "--- graphical target ---"
+    systemctl is-active graphical.target
+    echo "--- failed units ---"
+    systemctl --failed --no-pager
+    echo "--- lightdm ---"
+    systemctl status lightdm --no-pager -l 2>&1 | tail -25
+    echo "--- X sockets ---"
+    ls -la /tmp/.X11-unix 2>&1
+    echo "--- X log ---"
+    tail -40 /var/log/Xorg.0.log 2>&1
+    echo "--- processes ---"
+    ps -ef 2>/dev/null | grep -E "Xorg|lxqt|openbox|pcmanfm|lightdm" | grep -v grep
+    echo "--- session units ---"
+    journalctl -b --no-pager -u lightdm -u lxqt* 2>&1 | tail -40
+    echo "--- shell stderr, if any ---"
+    cat /home/user/.xsession-errors 2>&1 | tail -40
+    echo "=== END ZELLIGE DIAG ==="
+} >> "$SERIAL" 2>&1
+exit 0
