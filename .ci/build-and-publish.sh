@@ -178,45 +178,23 @@ if [ -f /tmp/zellige-1.ppm ]; then
         || cp /tmp/zellige-1.ppm boot/zellige-desktop.ppm
 fi
 
-# Type on the serial console: the live user has no password, so a login and
-# one command are enough to ask the guest what its session looks like.
-type_text() {
-    for ch in $(printf '%s' "$1" | fold -w1); do
-        case "$ch" in
-            " ") mon "sendkey spc" ;;
-            "-") mon "sendkey minus" ;;
-            ".") mon "sendkey dot" ;;
-            "/") mon "sendkey slash" ;;
-            *)   mon "sendkey $ch" ;;
-        esac
-        sleep 0.2
-    done
-}
-
-if [ "$BOOT_RESULT" = "ready" ]; then
-    echo "asking the guest for a session report over the serial console"
-    type_text "user"
-    mon "sendkey ret"
-    sleep 6
-    type_text "tahriyne-session-report"
-    mon "sendkey ret"
-    sleep 10
-fi
-
 if [ "$BOOT_RESULT" = "ready" ]; then
     # Open the agent window. Two routes, because the first run's keypress did
     # not put a window on screen: the keyboard shortcut the image binds
     # (Super+A), then a click on the dock's agent glyph at a fixed position.
     # Under QEMU's software CPU the window takes tens of seconds to draw.
+    # A keystroke from the monitor goes to the active virtual console, so the
+    # shortcut is a best effort; the image also opens the window itself when a
+    # serial console is attached (see tahriyne-session-report).
     mon "sendkey meta_l-a"
-    sleep 20
+    sleep 30
     # usb-tablet takes absolute coordinates in a 0..32767 range, not pixels
     mon "mouse_move $((30 * 32767 / 1280)) $((182 * 32767 / 800))"
     sleep 1
     mon "mouse_button 1"
     sleep 1
     mon "mouse_button 0"
-    sleep 35
+    sleep 50
     mon "screendump /tmp/zellige-2.ppm"
     sleep 2
     if [ -f /tmp/zellige-2.ppm ]; then
@@ -254,31 +232,6 @@ if [ -z "${GH_TOKEN:-}" ]; then
     exit 1
 fi
 
-# Type on the serial console: the live user has no password, so a login and
-# one command are enough to ask the guest what its session looks like.
-type_text() {
-    for ch in $(printf '%s' "$1" | fold -w1); do
-        case "$ch" in
-            " ") mon "sendkey spc" ;;
-            "-") mon "sendkey minus" ;;
-            ".") mon "sendkey dot" ;;
-            "/") mon "sendkey slash" ;;
-            *)   mon "sendkey $ch" ;;
-        esac
-        sleep 0.2
-    done
-}
-
-if [ "$BOOT_RESULT" = "ready" ]; then
-    echo "asking the guest for a session report over the serial console"
-    type_text "user"
-    mon "sendkey ret"
-    sleep 6
-    type_text "tahriyne-session-report"
-    mon "sendkey ret"
-    sleep 10
-fi
-
 if [ "$BOOT_RESULT" = "ready" ]; then
     TAG="$TAG_OK"
     TITLE="Tahriyne OS Zellige — dernière compilation ($(date -u '+%Y-%m-%d %H:%M UTC'))"
@@ -296,35 +249,12 @@ for f in boot/frame-*.ppm; do
 done
 [ -f boot/serial-tail.txt ] && ASSETS+=(boot/serial-tail.txt)
 
-# Type on the serial console: the live user has no password, so a login and
-# one command are enough to ask the guest what its session looks like.
-type_text() {
-    for ch in $(printf '%s' "$1" | fold -w1); do
-        case "$ch" in
-            " ") mon "sendkey spc" ;;
-            "-") mon "sendkey minus" ;;
-            ".") mon "sendkey dot" ;;
-            "/") mon "sendkey slash" ;;
-            *)   mon "sendkey $ch" ;;
-        esac
-        sleep 0.2
-    done
-}
-
-if [ "$BOOT_RESULT" = "ready" ]; then
-    echo "asking the guest for a session report over the serial console"
-    type_text "user"
-    mon "sendkey ret"
-    sleep 6
-    type_text "tahriyne-session-report"
-    mon "sendkey ret"
-    sleep 10
-fi
-
 if [ "$BOOT_RESULT" = "ready" ]; then
     BOOT_LINE="The image was booted in QEMU in CI and the desktop came up: see
 \`zellige-desktop.png\` (the running session) and \`zellige-agent.png\` (the agent
-window, opened with Super+A). It has not been booted on real hardware."
+window, opened by the image itself because a serial console was attached), and
+\`serial-tail.txt\` for the session report the machine printed. It has not been
+booted on real hardware."
 else
     BOOT_LINE="**The boot test did not reach the desktop.** The image below is the
 build that failed to come up; \`serial-tail.txt\` and the screenshot show where it
