@@ -28,7 +28,9 @@ emit_report() {
             xprop -id "$w" _NET_WM_STRUT_PARTIAL 2>/dev/null | grep -v "not found" && echo "  ^ window $w"
         done
         echo "--- agent ui log ---"
-        cat /tmp/tahriyne-agent-ui.log 2>/dev/null || echo "(no log)"
+        cat /tmp/tahriyne-agent-ui.log 2>/dev/null || echo "(no crash log)"
+        echo "--- agent ui start output ---"
+        cat /tmp/agent-ui-start.log 2>/dev/null || echo "(no start output)"
         echo "--- session errors ---"
         tail -15 /home/user/.xsession-errors 2>/dev/null || echo "(no .xsession-errors)"
         echo "=== END SESSION REPORT ==="

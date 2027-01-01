@@ -119,13 +119,10 @@ class Console(Gtk.Box):
     def _build_vte(self):
         if True:
             self.vte = Vte.Terminal()
+            self._vte_spawned = False
             self.vte.set_font(Pango.FontDescription(MONO + " 11"))
             self.vte.set_color_background(Gdk.RGBA(0.024, 0.024, 0.031, 1))
             self.vte.set_color_foreground(Gdk.RGBA(0.85, 0.83, 0.89, 1))
-            self.vte.spawn_async(
-                Vte.PtyFlags.DEFAULT, os.path.expanduser("~"),
-                ["/bin/bash", "-l"], None, GLib.SpawnFlags.DEFAULT, None, None,
-                -1, None, None)
             sw = Gtk.ScrolledWindow()
             sw.add(self.vte)
             self.pack_start(sw, True, True, 0)
@@ -162,6 +159,32 @@ class Console(Gtk.Box):
             foot.set_margin_start(12)
             foot.set_margin_bottom(6)
             self.pack_start(foot, False, False, 0)
+
+    def start_shell(self):
+        """Start the shell inside the terminal, after the window is up.
+
+        If the terminal cannot start one (no pty, no VTE binding, a sandbox that
+        says no), the pane becomes the text console instead of an empty black
+        rectangle that never draws anything.
+        """
+        if self.vte is None or self._vte_spawned:
+            return
+        try:
+            self.vte.spawn_async(
+                Vte.PtyFlags.DEFAULT, os.path.expanduser("~"),
+                ["/bin/bash", "-l"], None, GLib.SpawnFlags.DEFAULT, None, None,
+                -1, None, None)
+            self._vte_spawned = True
+        except Exception as exc:      # noqa: BLE001 - any failure means fall back
+            print("tahriyne-agent-ui: cannot start a shell in the terminal (%s)" % exc,
+                  file=sys.stderr)
+            try:
+                self.remove(self.get_children()[-1])
+            except (IndexError, TypeError):
+                pass
+            self.vte = None
+            self._build_text_console()
+            self.show_all()
 
     def append(self, text):
         if self.vte is not None:
@@ -447,7 +470,8 @@ class AgentPanel(Gtk.Box):
 class Window(Gtk.Window):
     def __init__(self):
         super().__init__(title="tahriyne-agent")
-        self.set_default_size(1400, 760)
+        self.set_wmclass("tahriyne-agent-ui", "tahriyne-agent-ui")
+        self.set_default_size(1180, 700)
         self.set_position(Gtk.WindowPosition.CENTER)
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
 
@@ -482,6 +506,7 @@ def main():
     css()
     win = Window()
     win.show_all()
+    GLib.idle_add(win.console.start_shell)
     Gtk.main()
     return 0
 
