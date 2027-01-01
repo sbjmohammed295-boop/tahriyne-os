@@ -55,6 +55,7 @@ label.section { font-family: "JetBrains Mono"; font-size: 8.5px; color: #7A7488;
 label.ar { font-family: "Noto Sans Arabic"; font-size: 12px; color: #E8E6EF; }
 label.why { font-family: "Noto Sans Arabic"; font-size: 11.5px; color: #C9C3D6; }
 label.journal { font-family: "JetBrains Mono"; font-size: 9px; color: #8B849C; }
+label.note { font-family: "Noto Sans Arabic"; font-size: 9.5px; color: #F0B45A; }
 textview.console, textview.console text { background-color: #060608; color: #D8D3E4;
     font-family: "JetBrains Mono"; font-size: 11px; }
 .panel { background-color: #0B0B10; border: 1px solid #211C2B; }
@@ -226,6 +227,18 @@ class AgentPanel(Gtk.Box):
         self.entry.set_margin_end(14)
         self.entry.connect("activate", self.on_request)
         self.pack_start(self.entry, False, False, 6)
+
+        if core.is_free_mode(self.cfg):
+            note = Gtk.Label(
+                label="مجاني بلا مفتاح · شي 30 جواب فالنهار لكل شبكة · "
+                      "المفتاح كيحيّد الحد (tahriyne-agent --set-key)")
+            note.get_style_context().add_class("note")
+            note.set_line_wrap(True)
+            note.set_xalign(1.0)
+            note.set_margin_start(14)
+            note.set_margin_end(14)
+            note.set_margin_bottom(4)
+            self.pack_start(note, False, False, 0)
 
         # REQUEST
         self.pack_start(self.label("REQUEST", "section"), False, False, 4)

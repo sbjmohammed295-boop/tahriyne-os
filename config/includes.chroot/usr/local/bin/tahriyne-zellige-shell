@@ -159,17 +159,21 @@ def firewall_state():
 
 
 def agent_state():
-    """Read the agent's own config: the label is the model it will call."""
+    """The agent's real state, read from its own config file.
+
+    SETUP means the config is not there yet (first boot before the session has
+    copied /etc/skel, or someone deleted it) — not "the agent is off".
+    """
     try:
         import json
         with open(AGENT_CONFIG, encoding="utf-8") as fh:
             cfg = json.load(fh)
         model = cfg.get("model") or "free"
-        if cfg.get("api_key"):
+        if (cfg.get("api_key") or "").strip():
             return "LOCAL", model
         return "FREE", model
     except (OSError, ValueError):
-        return "OFF", "—"
+        return "SETUP", "—"
 
 
 def workspaces():
@@ -496,8 +500,8 @@ class ZelligeShell(Gtk.Application):
         self.date_lbl = Gtk.Label(label="")
         self.date_lbl.get_style_context().add_class("ar")
         self.date_lbl.set_margin_end(16)
-        self.agent_dot = dot((0.29, 0.87, 0.50, 1.0) if self.agent_mode != "OFF"
-                             else (0.55, 0.52, 0.63, 1.0))
+        self.agent_dot = dot((0.29, 0.87, 0.50, 1.0) if self.agent_mode in ("FREE", "LOCAL")
+                             else (0.94, 0.72, 0.35, 1.0))
         self.fw_dot = dot((0.29, 0.87, 0.50, 1.0) if self.fw == "ACTIVE"
                           else (0.94, 0.72, 0.35, 1.0))
         box.pack_end(self.date_lbl, False, False, 8)
@@ -783,9 +787,14 @@ class ZelligeShell(Gtk.Application):
             self.meters.mem_used / 1024.0, self.meters.mem_total / 1024.0))
         self.net_lbl.set_text("NET v%.0fK ^%.0fK" % (self.meters.net_rx, self.meters.net_tx))
         self.agent_lbl.set_text("AGENT %s" % self.agent_mode)
+        # the agent's config can change while the session runs (a key is saved,
+        # the file is edited): follow it every tick, not every half minute
+        mode, model = agent_state()
+        if (mode, model) != (self.agent_mode, self.agent_model):
+            self.agent_mode, self.agent_model = mode, model
+            self.agent_dot.queue_draw()
         if self.tick % 30 == 0:
             self.fw = firewall_state()
-            self.agent_mode, self.agent_model = agent_state()
             self.fw_lbl.set_text("UFW %s" % self.fw)
         now = time.localtime()
         self.clock_lbl.set_text(time.strftime("%H:%M", now))

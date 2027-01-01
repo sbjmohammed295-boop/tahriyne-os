@@ -48,24 +48,60 @@ SYSTEM_PROMPT = """أنت «tahriyne-agent»، وكيل داخل نظام Tahriy
 6. إلا كان الطلب ديال المستخدم غير واضح، سول قبل ما تقترح.
 """
 
+# A command is read-only when every segment of it starts with one of these.
+# This is an allowlist on purpose: an unknown command is not assumed safe.
+READ_ONLY_BINS = {
+    "df", "du", "ls", "cat", "free", "ps", "top", "htop", "uname", "lsblk",
+    "ss", "ip", "grep", "head", "tail", "wc", "file", "whoami", "id", "pwd",
+    "date", "uptime", "lscpu", "lsusb", "lspci", "stat", "which", "echo",
+    "sed", "awk", "cut", "sort", "uniq", "tr", "diff", "md5sum", "sha256sum",
+    "locale", "hostname", "nproc", "tree", "less", "more", "nl", "column",
+    "journalctl", "dmesg", "lsmod", "vmstat", "iostat", "sensors", "timedatectl",
+}
+# Read verbs that keep a normally-writing tool read-only.
+READ_ONLY_VERBS = {
+    "systemctl": {"status", "list-units", "list-unit-files", "is-enabled",
+                  "is-active", "show", "cat"},
+    "dpkg": {"-l", "--list", "-s", "--status", "-L"},
+    "apt": {"list", "show", "policy", "search"},
+    "git": {"status", "log", "diff", "show", "branch", "remote"},
+    "ufw": {"status"},
+    "service": {"status"},
+    "pip": {"list", "show"},
+    "nmcli": {"device", "connection", "general"},
+}
+
+# Things that write, install, delete or escalate. Anything here that is not
+# already high is at least medium.
+WRITE_TOKENS = (
+    ">", ">>", "tee", "mv ", "cp ", "mkdir", "rmdir", "touch", "chmod",
+    "chown", "ln ", "kill", "pkill", "truncate", "sed -i", "dd ",
+)
+
 DANGER_PATTERNS = [
     (r"\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rf]", "high", "كيمسح ملفات بلا رجعة"),
-    (r"\brm\s+-rf\b", "high", "كيمسح ملفات بلا رجعة"),
     (r"\bmkfs(\.\w+)?\b", "high", "كيصفّر قرص كامل"),
     (r"\bdd\b.*\bof=/dev/", "high", "كيكتب مباشرة على قرص"),
-    (r"\b(shutdown|reboot|poweroff|halt)\b", "high", "كيطفي ولا كيعاود يشعل الحاسوب"),
+    (r"\b(shutdown|reboot|poweroff|halt|init\s+0)\b", "high",
+     "كيطفي ولا كيعاود يشعل الحاسوب"),
     (r":\(\)\s*\{.*\}\s*;\s*:", "high", "fork bomb"),
     (r"\bchmod\s+(-R\s+)?777\b", "high", "كيعطي الصلاحية للجميع"),
-    (r"\b(curl|wget)\b[^|]*\|\s*(ba)?sh", "high", "كيجيب سكريبت من الإنترنت وكينفّذو"),
-    (r"\bapt(-get)?\s+(install|remove|purge|upgrade|dist-upgrade)\b", "medium",
-     "كيبدل البرامج المثبّتة"),
-    (r"\bsudo\b", "medium", "كيحتاج صلاحية الجذر"),
-    (r"\b(pip|npm|cargo)\s+install\b", "medium", "كيثبّت حزم من الإنترنت"),
-    (r"\b(nmap|masscan|nikto|hydra|sqlmap)\b", "medium", "فحص شبكة: خاصو يكون على شبكة ديالك"),
-    (r"\bgit\s+push\b", "medium", "كيصيفط الكود للإنترنت"),
-    (r"\b(whois|dig|curl|wget|ssh|scp)\b", "low", "كيستعمل الشبكة"),
-    (r"\b(ls|cat|df|du|free|ps|top|ip|ss|uname|journalctl|systemctl status)\b", "low",
-     "قراءة فقط"),
+    (r"\b(curl|wget)\b[^|]*\|\s*(ba|z|da)?sh", "high",
+     "كيجيب سكريبت من الإنترنت وكينفّذو"),
+    (r"\bjournalctl\b.*--vacuum", "high", "كيمسح اللوغات نهائيا"),
+    (r"\bfind\b.*(-delete|-exec)\b", "high", "كيمسح ولا كينفّذ على نتائج find"),
+    (r"\b(apt|apt-get)\s+(install|remove|purge|upgrade|dist-upgrade|autoremove)\b",
+     "medium", "كيبدل البرامج المثبّتة"),
+    (r"\bdpkg\s+(-i|--install|-r|--remove|-P)\b", "medium", "كيثبّت ولا كيحيّد حزمة"),
+    (r"\bsudo\b|\bpkexec\b", "medium", "كيحتاج صلاحية الجذر"),
+    (r"\b(pip3?|npm|cargo|gem)\s+install\b", "medium", "كيثبّت حزم من الإنترنت"),
+    (r"\b(nmap|masscan|nikto|hydra|sqlmap|arp-scan)\b", "medium",
+     "فحص شبكة: خاصو يكون على شبكة ديالك"),
+    (r"\bgit\s+(push|reset|clean)\b", "medium", "كيبدل ولا كيصيفط الكود"),
+    (r"\bsystemctl\s+(start|stop|restart|enable|disable|mask)\b", "medium",
+     "كيبدل خدمات النظام"),
+    (r"\b(whois|dig|nslookup|host|ping|curl|wget|ssh|scp|nc|netcat)\b", "low",
+     "كيستعمل الشبكة"),
 ]
 
 RISK_ORDER = {"low": 0, "medium": 1, "high": 2}
@@ -163,24 +199,76 @@ def parse_reply(text):
     return {"say": cleaned}
 
 
-def assess_risk(command, model_risk=None):
-    """Local classification, never the model's word alone.
+def _segments(command):
+    """Split a shell line into the simple commands it chains together."""
+    parts = re.split(r"\|\||&&|;|\||\n", command or "")
+    return [p.strip() for p in parts if p.strip()]
 
-    Returns (level, arabic_reason, [matched pattern notes]).
+
+def _first_words(segment):
+    words = segment.split()
+    i = 0
+    while i < len(words) and words[i] in ("sudo", "pkexec", "env", "command",
+                                          "time", "nice", "nohup", "xargs"):
+        i += 1
+    return words[i:] if i < len(words) else words
+
+
+def is_read_only(command):
+    """True only when every segment is an allowlisted read-only call."""
+    # a redirection writes a file, however harmless the command looks; the
+    # /dev/null idiom is stripped first because it writes nothing anywhere
+    probe = re.sub(r"\d?&?>\s*/dev/null", " ", command or "")
+    if re.search(r">|\btee\b|\bsed\s+-i", probe):
+        return False
+    segs = _segments(command)
+    if not segs:
+        return False
+    for seg in segs:
+        words = _first_words(seg)
+        if not words:
+            return False
+        binary = os.path.basename(words[0])
+        if binary not in READ_ONLY_BINS:
+            verbs = READ_ONLY_VERBS.get(binary)
+            if not verbs or len(words) < 2 or words[1] not in verbs:
+                return False
+        if binary == "find" and re.search(r"\s(-delete|-exec)\b", seg):
+            return False
+        if binary == "journalctl" and "--vacuum" in seg:
+            return False
+        if binary in ("sed", "awk") and " -i" in (" " + seg):
+            return False
+    return True
+
+
+def assess_risk(command, model_risk=None):
+    """Local classification. The model's word can raise the level, never lower it.
+
+    Read-only commands are low by allowlist; anything that writes, installs,
+    deletes or escalates is medium or high on its own merits.
     """
-    level = "low"
-    reasons = []
-    for pattern, lvl, why in DANGER_PATTERNS:
-        if re.search(pattern, command or ""):
-            if RISK_ORDER[lvl] > RISK_ORDER[level]:
-                level = lvl
-            if why not in reasons:
-                reasons.append(why)
+    command = command or ""
+    if is_read_only(command):
+        level = "low"
+        reasons = ["قراءة فقط، ما كيبدل والو"]
+    else:
+        level = "low"
+        reasons = []
+        for pattern, lvl, why in DANGER_PATTERNS:
+            if re.search(pattern, command):
+                if RISK_ORDER[lvl] > RISK_ORDER[level]:
+                    level = lvl
+                if why not in reasons:
+                    reasons.append(why)
+        if level == "low" and any(tok in " " + command for tok in WRITE_TOKENS):
+            level = "medium"
+            reasons.append("كيكتب ولا كيبدل شي حاجة فالقرص")
+        if not reasons:
+            reasons.append("ما لقيتش فيه خطر واضح")
     if model_risk in RISK_ORDER and RISK_ORDER[model_risk] > RISK_ORDER[level]:
         level = model_risk
         reasons.append("الموديل شافو " + RISK_AR[model_risk])
-    if not reasons:
-        reasons.append("ما لقيتش فيه خطر واضح")
     return level, " · ".join(reasons[:3]), reasons
 
 

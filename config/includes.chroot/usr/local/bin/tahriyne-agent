@@ -108,13 +108,39 @@ def run_step(request, cfg, history, assume_yes=False, interactive=True):
     return True
 
 
+ACK_PATH = os.path.expanduser("~/.local/state/tahriyne/agent-ack")
+
+FREE_NOTICE = """  \033[33mملاحظة على الموديل المجاني:\033[0m
+  بلا مفتاح، الموديل كيعطي شي \033[1m30 جواب فالنهار لكل شبكة\033[0m. إلا كمّلت،
+  حط المفتاح ديالك (أي مزوّد متوافق مع OpenAI):
+
+      tahriyne-agent --set-key <المفتاح>
+
+  كلشي آخر فهاد النظام كيخدم بلا إنترنت: غير الوكيل كيحتاج الاتصال."""
+
+
 def banner(cfg):
-    mode = "مجاني بلا مفتاح" if core.is_free_mode(cfg) else "بمفتاحك"
+    free = core.is_free_mode(cfg)
+    mode = "مجاني بلا مفتاح · 30 جواب/نهار" if free else "بمفتاحك · بلا حد"
     print(rule("━"))
     print("  " + PURPLE + "◈" + OFF + "  " + BOLD + "tahriyne-agent" + OFF +
           DIM + "  ·  " + cfg.get("model", "?") + "  ·  " + mode + OFF)
     print("  " + DIM + "الوكيل كيعرض الأمر قبل ما ينفّذو. نتا اللي كتوافق." + OFF)
     print(rule("━"))
+    if free:
+        shown = False
+        try:
+            shown = os.path.exists(ACK_PATH)
+        except OSError:
+            shown = False
+        if not shown:
+            print(FREE_NOTICE)
+            print(rule("━"))
+            try:
+                os.makedirs(os.path.dirname(ACK_PATH), exist_ok=True)
+                open(ACK_PATH, "w").close()
+            except OSError:
+                pass
 
 
 def self_test():
