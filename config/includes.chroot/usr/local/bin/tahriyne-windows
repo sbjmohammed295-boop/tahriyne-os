@@ -1,0 +1,12 @@
+#!/bin/bash
+# The "Windows programs" entry: explains the one rule and opens the C: drive.
+set -u
+if ! command -v wine >/dev/null 2>&1; then
+    zenity --error --text="Wine not installed." 2>/dev/null || echo "Wine not installed." >&2
+    exit 127
+fi
+mkdir -p "$HOME/.wine"
+if [ ! -d "$HOME/.wine/drive_c" ]; then
+    (wineboot --init >/dev/null 2>&1 &) || true
+fi
+exec pcmanfm-qt "$HOME/.wine/drive_c"

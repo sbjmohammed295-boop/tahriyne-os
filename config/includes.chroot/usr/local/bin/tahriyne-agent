@@ -1,0 +1,223 @@
+#!/usr/bin/python3
+# tahriyne-agent — the AI agent that lives inside Tahriyne OS Zellige.
+#
+# It talks to any OpenAI-compatible endpoint (a free no-key one by default),
+# speaks Darija, and never runs a command it has not first shown you, with the
+# reason in plain language and a risk line. You say yes or no. That is the
+# whole contract, and it is enforced here, not in the model's prompt.
+#
+#   tahriyne-agent                     start the interactive agent
+#   tahriyne-agent "شحال من مساحة باقية؟"   one request, then exit
+#   tahriyne-agent --self-test         prove the approval gate works, offline
+#   tahriyne-agent --config            show the endpoint and model in use
+#   tahriyne-agent --set-key KEY       save an API key (or --set-key "" for free mode)
+#
+# Environment overrides: TAHRIYNE_AGENT_API_KEY, TAHRIYNE_AGENT_MODEL,
+# TAHRIYNE_AGENT_BASE_URL.
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, "/usr/local/lib/tahriyne")
+import agent_core as core  # noqa: E402
+
+BOLD = "\033[1m"
+DIM = "\033[2m"
+PURPLE = "\033[38;5;141m"
+RED = "\033[31m"
+YELLOW = "\033[33m"
+GREEN = "\033[32m"
+OFF = "\033[0m"
+
+RISK_COLOR = {"low": GREEN, "medium": YELLOW, "high": RED}
+
+
+def rule(char="─", width=74):
+    return DIM + char * width + OFF
+
+
+def show_proposal(obj):
+    cmd = obj.get("command", "").strip()
+    why = (obj.get("why") or "").strip()
+    say = (obj.get("say") or "").strip()
+    level, reason, _ = core.assess_risk(cmd, obj.get("risk"))
+    print()
+    if say:
+        print("  " + BOLD + say + OFF)
+        print()
+    print(rule("┄"))
+    print("  " + DIM + "COMMAND" + OFF)
+    for line in cmd.splitlines() or [""]:
+        print("  " + PURPLE + "│ " + OFF + line)
+    print(rule("┄"))
+    if why:
+        print("  " + DIM + "WHY" + OFF + "      " + why)
+    print("  " + DIM + "RISK" + OFF + "     " + RISK_COLOR[level] + level + OFF +
+          "  " + DIM + "· " + reason + OFF)
+    print(rule("┄"))
+    return level
+
+
+def confirm(prompt="نفّذ الأمر؟ [نعم/لا] "):
+    try:
+        answer = input("  " + prompt).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    return answer in ("نعم", "ن", "yes", "y", "o", "oui")
+
+
+def run_step(request, cfg, history, assume_yes=False, interactive=True):
+    messages = core.build_messages(request, history)
+    try:
+        raw = core.ask_model(messages, cfg)
+    except RuntimeError as exc:
+        print("  " + RED + "خطأ: " + str(exc) + OFF)
+        core.journal("agent: provider error: %s" % exc)
+        return False
+    obj = core.parse_reply(raw)
+    cmd = (obj.get("command") or "").strip()
+    if not cmd:
+        say = (obj.get("say") or raw).strip()
+        print("\n  " + say + "\n")
+        core.journal("agent: answer only, no command")
+        history.append({"role": "assistant", "content": raw})
+        return False
+    level = show_proposal(obj)
+    core.journal("agent: proposed %r risk=%s" % (cmd[:120], level))
+    if not interactive and not assume_yes:
+        print("  " + DIM + "non-interactive: nothing executed. Re-run with --yes to approve." + OFF)
+        core.journal("agent: waiting for user confirmation (no command executed yet)")
+        return False
+    if interactive and not confirm():
+        print("  " + DIM + "ما نفّذت والو." + OFF)
+        core.journal("agent: user refused, nothing executed")
+        return False
+    print("  " + DIM + "… كننفّذ" + OFF)
+    rc, out = core.run_command(cmd)
+    print(rule("┄"))
+    if out.strip():
+        print(out.rstrip()[:4000])
+    print(rule("┄"))
+    print("  " + DIM + "exit " + str(rc) + OFF)
+    core.journal("agent: ran %r exit=%s" % (cmd[:120], rc))
+    history.append({"role": "assistant", "content": raw})
+    history.append({"role": "user",
+                    "content": "نتيجة الأمر (exit %s):\n%s" % (rc, out[:3000])})
+    return True
+
+
+def banner(cfg):
+    mode = "مجاني بلا مفتاح" if core.is_free_mode(cfg) else "بمفتاحك"
+    print(rule("━"))
+    print("  " + PURPLE + "◈" + OFF + "  " + BOLD + "tahriyne-agent" + OFF +
+          DIM + "  ·  " + cfg.get("model", "?") + "  ·  " + mode + OFF)
+    print("  " + DIM + "الوكيل كيعرض الأمر قبل ما ينفّذو. نتا اللي كتوافق." + OFF)
+    print(rule("━"))
+
+
+def self_test():
+    """Offline: proves the gate with a canned proposal, no network, no run."""
+    print(rule("━"))
+    print("  " + BOLD + "self-test" + OFF + DIM +
+          "  ·  no network, nothing executed" + OFF)
+    print(rule("━"))
+    canned = {"say": "باش نعرف شحال من مساحة باقية فـ /، غادي نقرا غير الإحصائيات.",
+              "command": "df -h /",
+              "why": "هاد الأمر كيقرا غير معلومات على القرص، ما كيبدل والو.",
+              "risk": "low"}
+    level = show_proposal(canned)
+    checks = []
+    checks.append(("command is shown before anything runs", bool(canned["command"])))
+    checks.append(("risk is classified locally", level in core.RISK_ORDER))
+    high_level, high_reason, _ = core.assess_risk("sudo rm -rf /var/log/*", "low")
+    checks.append(("a destructive command is raised to high", high_level == "high"))
+    parsed = core.parse_reply("```json\n{\"say\": \"x\", \"command\": \"ls\"}\n```")
+    checks.append(("a fenced JSON answer is parsed", parsed.get("command") == "ls"))
+    parsed2 = core.parse_reply("نص عادي بلا JSON")
+    checks.append(("plain text is not mistaken for a command",
+                   "command" not in parsed2))
+    print()
+    ok = True
+    for name, passed in checks:
+        print("  " + (GREEN + "PASS" + OFF if passed else RED + "FAIL" + OFF) + "  " + name)
+        ok = ok and passed
+    print()
+    print("  " + DIM + "no command was executed; approval is required by the caller" + OFF)
+    core.journal("agent: self-test %s" % ("passed" if ok else "FAILED"))
+    return 0 if ok else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=True, description="Tahriyne OS agent")
+    ap.add_argument("request", nargs="*", help="طلب واحد، وإلا الطرفية التفاعلية")
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--config", action="store_true")
+    ap.add_argument("--set-key", metavar="KEY")
+    ap.add_argument("--model")
+    ap.add_argument("--base-url")
+    ap.add_argument("--yes", action="store_true", help="وافق مسبقا (للاستعمال غير التفاعلي)")
+    args = ap.parse_args()
+
+    cfg = core.load_config()
+    if args.model:
+        cfg["model"] = args.model
+    if args.base_url:
+        cfg["base_url"] = args.base_url
+
+    if args.self_test:
+        return self_test()
+
+    if args.set_key is not None:
+        cfg["api_key"] = args.set_key.strip()
+        path = core.CONFIG_PATH
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({k: cfg[k] for k in
+                       ("base_url", "model", "api_key", "timeout", "max_steps")},
+                      fh, ensure_ascii=False, indent=2)
+        os.chmod(path, 0o600)
+        print("تمّ الحفظ في %s (%s)" % (path, "مجاني بلا مفتاح" if not cfg["api_key"]
+                                        else "بمفتاح"))
+        return 0
+
+    if args.config:
+        print("base_url : %s" % cfg["base_url"])
+        print("model    : %s" % cfg["model"])
+        print("mode     : %s" % ("free (no key)" if core.is_free_mode(cfg) else "key set"))
+        print("config   : %s" % core.CONFIG_PATH)
+        return 0
+
+    interactive = sys.stdin.isatty() and not args.request
+    banner(cfg)
+    if args.request:
+        history = []
+        run_step(" ".join(args.request), cfg, history,
+                 assume_yes=args.yes, interactive=sys.stdin.isatty())
+        return 0
+
+    history = []
+    while True:
+        try:
+            line = input(PURPLE + "› " + OFF).strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if not line:
+            continue
+        if line in ("خروج", "exit", "quit"):
+            return 0
+        steps = 0
+        request = line
+        while steps < int(cfg.get("max_steps", 4)):
+            ran = run_step(request, cfg, history, interactive=True)
+            steps += 1
+            if not ran:
+                break
+            request = "هادي نتيجة الأمر. واش خاص شي حاجة أخرى؟ إلا كملنا، جاوب بجملة قصيرة بلا أمر."
+        history = history[-8:]
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,7 @@
+{
+  "base_url": "https://text.pollinations.ai/openai",
+  "model": "openai",
+  "api_key": "",
+  "timeout": 90,
+  "max_steps": 4
+}

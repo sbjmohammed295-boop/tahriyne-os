@@ -1,0 +1,11 @@
+#!/bin/sh
+# One line on the console when the desktop is actually up.
+#
+# The CI boot test watches the serial line for this exact string: it means the
+# session started, the shell drew its windows, and the screenshot that follows
+# is the real desktop and not a boot menu.
+sleep 4
+mkdir -p /run/tahriyne 2>/dev/null || true
+: > /run/tahriyne/session-ready 2>/dev/null || true
+printf 'ZELLIGE_DESKTOP_READY %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" > /dev/console 2>/dev/null || true
+exit 0

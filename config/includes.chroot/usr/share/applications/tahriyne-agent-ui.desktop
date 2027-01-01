@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=الوكيل
+Name[fr]=Agent
+Comment=وكيل داخل النظام: كيعرض الأمر قبل ما ينفّذو
+Exec=/usr/local/bin/tahriyne-agent-ui
+Icon=tahriyne-logo
+Terminal=false
+Categories=System;Utility;
+Keywords=agent;ai;وكيل;ذكاء;
+StartupWMClass=tahriyne-agent-ui

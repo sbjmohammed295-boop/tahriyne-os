@@ -1,0 +1,10 @@
+#!/bin/bash
+# Firewall state, in a window that can change it.
+set -u
+exec qterminal -e bash -lc '
+echo "=== حالة الجدار الناري ==="
+pkexec ufw status verbose || ufw status verbose
+echo
+echo "الأوامر: pkexec ufw enable | disable | allow 22"
+read -r -p "Enter باش تسد…" _
+'

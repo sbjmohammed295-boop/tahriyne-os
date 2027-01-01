@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=برامج ويندوز
+Name[fr]=Programmes Windows
+Comment=تشغيل برامج ويندوز عبر Wine
+Exec=/usr/local/bin/tahriyne-windows
+Icon=system-run
+Terminal=false
+Categories=System;
+Keywords=wine;exe;windows;

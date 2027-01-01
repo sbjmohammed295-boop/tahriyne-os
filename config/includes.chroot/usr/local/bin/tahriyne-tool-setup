@@ -307,7 +307,7 @@ ID="${1:-}"
 case "$ID" in
     --list)
         printf '%s\n' whatsapp webapp-facebook webapp-messenger protonvpn \
-            cloudflare-warp vscode wireshark ollama
+            cloudflare-warp vscode wireshark ollama waydroid
         exit 0
         ;;
     webapp-facebook|webapp-messenger)
@@ -326,8 +326,46 @@ case "$ID" in
         ;;
 esac
 
+# ------------------------------------------------------------------- waydroid
+# Android in a container. Not in the image on purpose: the system image alone
+# is about a gigabyte and needs binder_linux, so it installs here, on click.
+WAYDROID_KEY="https://repo.waydro.id/waydroid.gpg"
+WAYDROID_FPR="7CE0331F71E0A238BB1002D70E406D181DCEE19C"
+
+install_waydroid() {
+    step "1/4" "مستودع Waydroid (مفتاح مثبّت بالبصمة)"
+    add_repo waydroid "$WAYDROID_KEY" "$WAYDROID_FPR" \
+        "deb [signed-by=$KEYRINGS/tahriyne-waydroid.gpg] https://repo.waydro.id/ bookworm main"
+
+    step "2/4" "تثبيت waydroid"
+    apt-get install -y --no-install-recommends waydroid || die "فشل تثبيت waydroid"
+
+    step "3/4" "binder_linux وخدمة الحاوية"
+    modprobe binder_linux 2>/dev/null || say "تنبيه: binder_linux ما تحمّلش دابا (غادي يتحمّل من بعد الإقلاع)"
+    systemctl enable --now waydroid-container >/dev/null 2>&1 || say "تنبيه: خدمة الحاوية ما تنشّطاتش"
+
+    step "4/4" "صورة أندرويد (شي غيغا، مرة وحدة)"
+    if [ ! -f /var/lib/waydroid/waydroid.cfg ]; then
+        waydroid init -s GAPPS || die "فشل تحميل صورة أندرويد"
+    fi
+    install -d -m 0755 /var/lib/tahriyne/tools
+    mark_installed waydroid
+    say ""
+    say "أندرويد واجد. دخّل من: tahriyne-android"
+    say "الألعاب الثقيلة ما غاديش تخدم مزيان على حاسوب ضعيف."
+}
+
+remove_waydroid() {
+    systemctl disable --now waydroid-container >/dev/null 2>&1 || true
+    apt-get remove -y waydroid >/dev/null 2>&1 || true
+    drop_repo waydroid
+    rm -rf /var/lib/waydroid
+    unmark waydroid
+    say "تحيّد Waydroid."
+}
+
 case " $ID " in
-    " whatsapp "|" protonvpn "|" cloudflare-warp "|" vscode "|" wireshark "|" ollama ") ;;
+    " whatsapp "|" protonvpn "|" cloudflare-warp "|" vscode "|" wireshark "|" ollama "|" waydroid ") ;;
     *) die "مدخل غير معروف: '$ID' (انظر --list)" ;;
 esac
 
@@ -346,6 +384,8 @@ case "$ID:$ACTION" in
     wireshark:remove) remove_wireshark ;;
     ollama:install) install_ollama ;;
     ollama:remove) remove_ollama ;;
+    waydroid:install) install_waydroid ;;
+    waydroid:remove) remove_waydroid ;;
     *) die "entrée inconnue : '$ID' (voir --list)" ;;
 esac
 

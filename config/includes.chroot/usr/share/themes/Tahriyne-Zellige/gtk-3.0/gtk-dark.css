@@ -1,0 +1,121 @@
+/* Tahriyne OS Zellige — GTK3.
+   Near-black surfaces, one accent (#A855F7), zero corner radius, 1px hairlines.
+   Written for the widget set LXQt, Firefox, the store and the agent actually use. */
+
+@define-color bg        #060608;
+@define-color panel     #0B0B10;
+@define-color panel2    #101017;
+@define-color hair      #211C2B;
+@define-color text      #E8E6EF;
+@define-color muted     #7A7488;
+@define-color accent    #A855F7;
+@define-color accent2   #7C3AED;
+@define-color danger    #E6788F;
+
+* {
+    border-radius: 0;
+    outline-width: 0;
+    -GtkWidget-focus-line-width: 1;
+    -GtkWidget-focus-padding: 0;
+}
+
+window, .background, dialog, .dialog-action-area {
+    background-color: @bg;
+    color: @text;
+}
+
+headerbar, .titlebar, .toolbar, toolbar {
+    background-color: @panel;
+    background-image: none;
+    border: none;
+    border-bottom: 1px solid @hair;
+    box-shadow: none;
+    min-height: 30px;
+    color: @text;
+}
+
+label { color: @text; }
+label:disabled { color: @muted; }
+.dim-label, .subtitle { color: @muted; }
+
+button, .button {
+    background-image: none;
+    background-color: @panel2;
+    border: 1px solid @hair;
+    color: @text;
+    padding: 5px 12px;
+    box-shadow: none;
+}
+button:hover, .button:hover { border-color: @accent2; background-color: #15121D; }
+button:active, button:checked { background-color: @accent2; border-color: @accent; color: #ffffff; }
+button:disabled { color: #5C5668; border-color: #191520; }
+button.suggested-action { background-color: @accent2; border-color: @accent; color: #ffffff; }
+
+entry, spinbutton, textview, .view {
+    background-image: none;
+    background-color: @panel2;
+    border: 1px solid @hair;
+    color: @text;
+    caret-color: @accent;
+}
+entry:focus, textview:focus { border-color: @accent; }
+entry:selected, textview:selected, .view:selected {
+    background-color: @accent2; color: #ffffff;
+}
+selection { background-color: @accent2; color: #ffffff; }
+
+menu, .menu, popover, popover.background {
+    background-color: @panel;
+    border: 1px solid @hair;
+    color: @text;
+    padding: 2px;
+}
+menuitem, .menu menuitem { padding: 5px 10px; }
+menuitem:hover { background-color: @accent2; color: #ffffff; }
+separator { background-color: @hair; min-height: 1px; min-width: 1px; }
+
+scrollbar { background-color: transparent; border: none; }
+scrollbar slider {
+    background-color: #2A2338;
+    border: none;
+    min-width: 8px; min-height: 8px;
+}
+scrollbar slider:hover { background-color: @accent2; }
+
+notebook header, notebook tab {
+    background-color: @panel;
+    border: 1px solid @hair;
+    color: @muted;
+    padding: 5px 12px;
+}
+notebook tab:checked { color: @text; border-bottom-color: @accent; }
+
+treeview.view, list, list row {
+    background-color: @bg;
+    color: @text;
+    border-color: @hair;
+}
+treeview.view:selected, list row:selected { background-color: @accent2; color: #ffffff; }
+treeview.view header button {
+    background-color: @panel; border: 1px solid @hair; color: @muted;
+}
+
+tooltip {
+    background-color: @panel;
+    border: 1px solid @hair;
+    color: @text;
+}
+
+switch { background-color: @panel2; border: 1px solid @hair; }
+switch:checked { background-color: @accent2; border-color: @accent; }
+checkbutton check, radiobutton radio {
+    background-color: @panel2; border: 1px solid @hair;
+}
+checkbutton check:checked, radiobutton radio:checked {
+    background-color: @accent2; border-color: @accent; color: #ffffff;
+}
+progressbar trough { background-color: @panel2; border: 1px solid @hair; min-height: 8px; }
+progressbar progress { background-color: @accent; min-height: 8px; }
+scale trough { background-color: @panel2; border: 1px solid @hair; }
+scale highlight { background-color: @accent; }
+scale slider { background-color: @accent; border: none; min-width: 10px; min-height: 10px; }

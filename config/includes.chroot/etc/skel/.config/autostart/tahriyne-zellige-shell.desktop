@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Tahriyne Zellige shell
+Comment=Top bar, rail and desktop HUD
+Exec=/usr/local/bin/tahriyne-zellige-shell
+OnlyShowIn=LXQt;
+X-LXQt-Need-Tray=false
+NoDisplay=true

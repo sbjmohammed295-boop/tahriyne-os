@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tahriyne OS Lite — apply the theme to GTK, Qt and Openbox.
+# Tahriyne OS Zellige — apply the theme to GTK, Qt and Openbox.
 set -e
 
 if [ -d /usr/share/icons/Tahriyne ]; then
@@ -10,20 +10,29 @@ if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database /usr/share/applications 2>/dev/null || true
 fi
 
-# GTK apps (Firefox, the store, file dialogs) read this.
+# GTK apps (Firefox, the store, the agent panel, the shell) read this.
 cat > /etc/gtk-3.0/settings.ini <<'GTK'
 [Settings]
-gtk-theme-name=Tahriyne-Dark
+gtk-theme-name=Tahriyne-Zellige
 gtk-icon-theme-name=Tahriyne
 gtk-font-name=Inter 10
 gtk-application-prefer-dark-theme=1
+gtk-enable-animations=0
 GTK
 
-# Qt apps follow qt5ct, with the same palette as the GTK theme.
-mkdir -p /etc/xdg/qt5ct
+# Qt apps: the same palette, through qt5ct.
+mkdir -p /etc/xdg/qt5ct/colors
+cat > /etc/xdg/qt5ct/colors/Tahriyne-Zellige.conf <<'QT'
+[ColorScheme]
+active_colors=#ffe8e6ef, #ff060608, #ff101017, #ff1c1728, #ff211c2b, #ffe8e6ef, #ffe8e6ef, #ff0b0b10, #ffe8e6ef, #ff060608, #ff101017, #ff7c3aed, #ff0b0b10, #ffa855f7, #ff7c3aed, #ffa855f7, #ffe8e6ef, #ff060608, #ffa855f7, #ffe8e6ef, #ff7c3aed
+inactive_colors=#ff7a7488, #ff060608, #ff101017, #ff1c1728, #ff211c2b, #ff7a7488, #ff7a7488, #ff0b0b10, #ff7a7488, #ff060608, #ff101017, #ff2a2338, #ff0b0b10, #ff2a2338, #ff2a2338, #ff2a2338, #ff7a7488, #ff060608, #ff2a2338, #ff7a7488, #ff2a2338
+disabled_colors=#ff5c5668, #ff060608, #ff0b0b10, #ff15121d, #ff211c2b, #ff5c5668, #ff5c5668, #ff0b0b10, #ff5c5668, #ff060608, #ff0b0b10, #ff1c1728, #ff0b0b10, #ff1c1728, #ff1c1728, #ff1c1728, #ff5c5668, #ff060608, #ff1c1728, #ff5c5668, #ff1c1728
+QT
+
 cat > /etc/xdg/qt5ct/qt5ct.conf <<'QT'
 [Appearance]
 style=gtk2
+color_scheme=Tahriyne-Zellige
 icon_theme=Tahriyne
 standard_dialogs=default
 
@@ -31,39 +40,7 @@ standard_dialogs=default
 general="Inter,10,-1,5,50,0,0,0,0,0"
 QT
 
-# Openbox draws the window frames in this edition; give it the same colours.
-mkdir -p /usr/share/themes/Tahriyne-Lite/openbox-3
-cat > /usr/share/themes/Tahriyne-Lite/openbox-3/themerc <<'OB'
-# Tahriyne Lite — Openbox decoration
-border.width: 1
-padding.width: 8
-padding.height: 6
-window.handle.width: 0
-window.client.padding.width: 0
-
-window.active.title.bg: flat solid
-window.active.title.bg.color: #1e1829
-window.active.label.text.color: #efe9f7
-window.active.border.color: #2c2539
-window.active.button.unpressed.bg: flat solid
-window.active.button.unpressed.bg.color: #1e1829
-window.active.button.hover.bg.color: #7c3aed
-
-window.inactive.title.bg: flat solid
-window.inactive.title.bg.color: #171320
-window.inactive.label.text.color: #8b84a0
-window.inactive.border.color: #221c2d
-
-window.label.text.justify: center
-border.color: #2c2539
-menu.items.bg: flat solid
-menu.items.bg.color: #1a1526
-menu.items.text.color: #efe9f7
-menu.items.active.bg.color: #7c3aed
-menu.items.active.text.color: #ffffff
-menu.separator.color: #2c2539
-OB
-
+# Openbox is the window manager: set it as the default for the session.
 update-alternatives --set x-session-manager /usr/bin/lxqt-session >/dev/null 2>&1 || true
 
 exit 0

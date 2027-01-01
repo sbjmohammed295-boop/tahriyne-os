@@ -1,36 +1,39 @@
 #!/bin/sh
-# Tahriyne OS Lite — live-build configuration.
+# Tahriyne OS Zellige — live-build configuration.
 #
-# Same base as the full edition (Debian bookworm, live, hybrid ISO) with a
-# lighter desktop, no Android, and two architectures:
-#   LB_ARCH=amd64 (default)  for 2-8 GB machines
-#   LB_ARCH=i386             for old 32-bit machines (686 kernel, no PAE)
+# Debian bookworm, LXQt + Openbox, amd64 only. Same base as the Lite edition,
+# with the Zellige desktop on top: the top bar and rail, the HUD, the dark
+# zellige theme, Wine, and the agent that lives in the system.
+#
+# console=ttyS0 is there so the CI boot test can watch the session start on a
+# serial line; on real hardware it changes nothing.
 set -e
 
-ARCH="${LB_ARCH:-amd64}"
-case "$ARCH" in
-    amd64) FLAVOUR=amd64 ;;
-    i386)  FLAVOUR=686 ;;
-    *) echo "LB_ARCH must be amd64 or i386" >&2; exit 1 ;;
-esac
-
 lb config noauto \
-    --mode debian \
-    --system live \
-    --distribution bookworm \
-    --architecture "$ARCH" \
-    --binary-images iso-hybrid \
-    --archive-areas "main contrib non-free-firmware" \
-    --debian-installer live \
-    --debian-installer-gui true \
-    --image-name "tahriyne-os-lite-1.0-atlas-${ARCH}" \
-    --bootappend-live "boot=live components locales=ar_MA.UTF-8 keyboard-layouts=fr,ara timezone=Africa/Casablanca username=user hostname=tahriyne-lite quiet splash" \
-    --linux-flavours "$FLAVOUR" \
-    --apt-indices false \
-    --firmware-chroot true \
-    --firmware-binary false \
-    --checksums sha256 \
-    --updates true \
-    --security true \
-    --zsync false \
-    "$@"
+	--mode debian \
+	--system live \
+	--distribution bookworm \
+	--architectures amd64 \
+	--binary-images iso-hybrid \
+	--archive-areas "main contrib non-free-firmware" \
+	--debian-installer live \
+	--debian-installer-gui true \
+	--image-name "tahriyne-os-zellige-1.0-amd64" \
+	--iso-application "Tahriyne OS Zellige 1.0" \
+	--iso-preparer "Tahriyne OS build" \
+	--iso-publisher "Tahriyne OS" \
+	--iso-volume "TAHRIYNE_ZELLIGE" \
+	--bootappend-live "boot=live components locales=ar_MA.UTF-8 keyboard-layouts=fr,ara timezone=Africa/Casablanca username=user hostname=tahriyne-zellige quiet splash console=ttyS0,115200" \
+	--linux-flavours amd64 \
+	--linux-packages linux-image \
+	--apt-indices false \
+	--apt-recommends true \
+	--firmware-chroot true \
+	--firmware-binary false \
+	--memtest none \
+	--bootloader-timeout 50 \
+	--checksums sha256 \
+	--zsync false \
+	--updates true \
+	--security true \
+	"$@"

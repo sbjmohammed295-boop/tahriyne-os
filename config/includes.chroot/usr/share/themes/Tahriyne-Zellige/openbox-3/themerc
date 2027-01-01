@@ -1,0 +1,45 @@
+# Tahriyne OS Zellige — Openbox decoration.
+# Square, 1px hairline, purple on the active frame. No gradients, no rounding.
+border.width: 1
+padding.width: 10
+padding.height: 7
+window.handle.width: 0
+window.client.padding.width: 0
+window.client.padding.height: 0
+
+window.active.title.bg: flat solid
+window.active.title.bg.color: #0B0B10
+window.active.label.text.color: #E8E6EF
+window.active.border.color: #A855F7
+window.active.button.unpressed.bg: flat solid
+window.active.button.unpressed.bg.color: #0B0B10
+window.active.button.hover.bg.color: #7C3AED
+window.active.button.pressed.bg.color: #A855F7
+
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #08080C
+window.inactive.label.text.color: #6E6879
+window.inactive.border.color: #211C2B
+window.inactive.button.unpressed.bg: flat solid
+window.inactive.button.unpressed.bg.color: #08080C
+
+border.color: #211C2B
+window.label.text.justify: left
+window.label.text.alignment: left
+padding.width: 10
+
+menu.items.bg: flat solid
+menu.items.bg.color: #0B0B10
+menu.items.text.color: #E8E6EF
+menu.items.disabled.text.color: #6E6879
+menu.items.active.bg: flat solid
+menu.items.active.bg.color: #7C3AED
+menu.items.active.text.color: #FFFFFF
+menu.separator.color: #211C2B
+menu.border.color: #211C2B
+menu.border.width: 1
+menu.overlap: 0
+
+osd.bg: flat solid
+osd.bg.color: #0B0B10
+osd.label.text.color: #E8E6EF

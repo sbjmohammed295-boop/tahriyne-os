@@ -1,0 +1,472 @@
+#!/usr/bin/python3
+# tahriyne-agent-ui — the agent as a window, the way mockup 2 drew it.
+#
+# Left: the console. A real shell in a VTE terminal when the typelib is there,
+# otherwise a console that runs what you type. Right: the agent — your request
+# in Darija, the exact command it wants to run, why, the risk, a short plan,
+# and two buttons. Underneath: the agent's journal, one line per decision.
+#
+# The agent never types into the console by itself. The command reaches the
+# shell only when you press شغل.
+import os
+import subprocess
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+sys.path.insert(0, "/usr/local/lib/tahriyne")
+import agent_core as core  # noqa: E402
+
+try:
+    gi.require_version("Vte", "2.91")
+    from gi.repository import Vte  # noqa: E402
+    HAVE_VTE = True
+except (ValueError, ImportError):
+    HAVE_VTE = False
+
+BG = "#060608"
+PANEL = "#0B0B10"
+PANEL2 = "#101017"
+HAIR = "#211C2B"
+TEXT = "#E8E6EF"
+MUTED = "#7A7488"
+PURPLE = "#A855F7"
+DEEP = "#7C3AED"
+OK = "#4ADE80"
+WARN = "#F0B45A"
+DANGER = "#E6788F"
+
+MONO = "JetBrains Mono"
+UI = "Inter"
+AR = "Noto Sans Arabic"
+
+CSS = b"""
+* { border-radius: 0; }
+window { background-color: #060608; }
+headerbar, .titlebar { background-color: #0B0B10; border-bottom: 1px solid #211C2B; }
+label.mono { font-family: "JetBrains Mono"; font-size: 10px; color: #9A93AA; }
+label.mono-strong { font-family: "JetBrains Mono"; font-size: 10px; color: #E8E6EF; }
+label.section { font-family: "JetBrains Mono"; font-size: 8.5px; color: #7A7488; letter-spacing: 1.5px; }
+label.ar { font-family: "Noto Sans Arabic"; font-size: 12px; color: #E8E6EF; }
+label.why { font-family: "Noto Sans Arabic"; font-size: 11.5px; color: #C9C3D6; }
+label.journal { font-family: "JetBrains Mono"; font-size: 9px; color: #8B849C; }
+textview.console, textview.console text { background-color: #060608; color: #D8D3E4;
+    font-family: "JetBrains Mono"; font-size: 11px; }
+.panel { background-color: #0B0B10; border: 1px solid #211C2B; }
+.command { background-color: #0F0F17; border: 1px solid #2A2338; }
+entry.request { background-image: none; background-color: #0F0F17; color: #E8E6EF;
+    border: 1px solid #2A2338; padding: 6px 9px; font-family: "Noto Sans Arabic"; font-size: 12px; }
+entry.request:focus { border-color: #A855F7; }
+button.run { background-image: none; background-color: #7C3AED; color: #FFFFFF;
+    border: none; padding: 9px 0; font-family: "Noto Sans Arabic"; font-size: 12px; font-weight: 700; }
+button.run:hover { background-color: #A855F7; }
+button.run:disabled { background-color: #1A1622; color: #6B6478; }
+button.stop { background-image: none; background-color: transparent; color: #C9C3D6;
+    border: 1px solid #2A2338; padding: 9px 0; font-family: "Noto Sans Arabic"; font-size: 12px; }
+button.stop:hover { border-color: #A855F7; color: #F2EFF8; }
+.badge { font-family: "JetBrains Mono"; font-size: 8px; padding: 1px 6px; border: 1px solid #2A2338; color: #B9B2C9; }
+.badge.high { color: #E6788F; border-color: #4A2A33; }
+.badge.medium { color: #F0B45A; border-color: #4A3D26; }
+.badge.low { color: #4ADE80; border-color: #24382C; }
+.badge.accent { color: #C9B6FF; border-color: #3A2B54; }
+"""
+
+
+def css():
+    prov = Gtk.CssProvider()
+    prov.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+class Console(Gtk.Box):
+    """The left pane: a real shell if VTE is present, a runner if not."""
+
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.vte = None
+        head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        head.set_margin_start(12)
+        head.set_margin_end(12)
+        head.set_margin_top(8)
+        head.set_margin_bottom(8)
+        title = Gtk.Label(label="1  2  3    tahriyne@zellige: ~")
+        title.get_style_context().add_class("mono")
+        head.pack_start(title, False, False, 0)
+        right = Gtk.Label(label="UTF-8   JBM 12")
+        right.get_style_context().add_class("mono")
+        head.pack_end(right, False, False, 0)
+        self.pack_start(head, False, False, 0)
+
+        self.vte = None
+        if HAVE_VTE:
+            try:
+                self._build_vte()
+            except Exception as exc:  # no typelib, no pty, no shell: fall back
+                print("tahriyne-agent-ui: VTE unavailable (%s), using the text console" % exc,
+                      file=sys.stderr)
+                self.vte = None
+        if self.vte is None:
+            self._build_text_console()
+
+    def _build_vte(self):
+        if True:
+            self.vte = Vte.Terminal()
+            self.vte.set_font(Pango.FontDescription(MONO + " 11"))
+            self.vte.set_color_background(Gdk.RGBA(0.024, 0.024, 0.031, 1))
+            self.vte.set_color_foreground(Gdk.RGBA(0.85, 0.83, 0.89, 1))
+            self.vte.spawn_async(
+                Vte.PtyFlags.DEFAULT, os.path.expanduser("~"),
+                ["/bin/bash", "-l"], None, GLib.SpawnFlags.DEFAULT, None, None,
+                -1, None, None)
+            sw = Gtk.ScrolledWindow()
+            sw.add(self.vte)
+            self.pack_start(sw, True, True, 0)
+
+    def _build_text_console(self):
+        if True:
+            self.view = Gtk.TextView()
+            self.view.set_editable(False)
+            self.view.set_monospace(True)
+            self.view.get_style_context().add_class("console")
+            self.view.set_left_margin(12)
+            self.view.set_top_margin(8)
+            self.buf = self.view.get_buffer()
+            self.append("tahriyne@zellige:~$ # console: commands run here, output below\n")
+            sw = Gtk.ScrolledWindow()
+            sw.add(self.view)
+            self.pack_start(sw, True, True, 0)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            row.set_margin_start(10)
+            row.set_margin_end(10)
+            row.set_margin_top(6)
+            row.set_margin_bottom(8)
+            prompt = Gtk.Label(label="›")
+            prompt.get_style_context().add_class("mono-strong")
+            self.entry = Gtk.Entry()
+            self.entry.get_style_context().add_class("request")
+            self.entry.connect("activate", self.on_enter)
+            row.pack_start(prompt, False, False, 0)
+            row.pack_start(self.entry, True, True, 0)
+            self.pack_start(row, False, False, 0)
+            foot = Gtk.Label(label="AGENT WATCH · ON     bash 5.2")
+            foot.get_style_context().add_class("mono")
+            foot.set_halign(Gtk.Align.START)
+            foot.set_margin_start(12)
+            foot.set_margin_bottom(6)
+            self.pack_start(foot, False, False, 0)
+
+    def append(self, text):
+        if self.vte is not None:
+            return
+        end = self.buf.get_end_iter()
+        self.buf.insert(end, text)
+        mark = self.buf.create_mark(None, self.buf.get_end_iter(), False)
+        self.view.scroll_mark_onscreen(mark)
+
+    def on_enter(self, entry):
+        cmd = entry.get_text().strip()
+        entry.set_text("")
+        if not cmd:
+            return
+        self.append("$ " + cmd + "\n")
+        threading.Thread(target=self._run, args=(cmd,), daemon=True).start()
+
+    def _run(self, cmd):
+        rc, out = core.run_command(cmd)
+        GLib.idle_add(self.append, out.rstrip() + "\n")
+        GLib.idle_add(self.append, "[exit %d]\n" % rc)
+
+    def run(self, cmd):
+        """Send an approved command to the shell that is actually in use."""
+        if self.vte is not None:
+            self.vte.feed_child((cmd + "\n").encode())
+            return None
+        self.append("$ " + cmd + "\n")
+        threading.Thread(target=self._run, args=(cmd,), daemon=True).start()
+        return None
+
+
+class AgentPanel(Gtk.Box):
+    def __init__(self, console):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.console = console
+        self.cfg = core.load_config()
+        self.proposal = None
+        self.history = []
+
+        head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        head.set_margin_start(14)
+        head.set_margin_end(14)
+        head.set_margin_top(10)
+        head.set_margin_bottom(10)
+        dot = Gtk.DrawingArea()
+        dot.set_size_request(7, 7)
+        dot.connect("draw", lambda w, cr: (
+            cr.set_source_rgba(0.66, 0.33, 0.97, 1.0), cr.rectangle(0, 0, 6, 6), cr.fill()))
+        title = Gtk.Label(label="AGENT")
+        title.get_style_context().add_class("mono-strong")
+        mode = Gtk.Label(label="FREE" if core.is_free_mode(self.cfg) else "KEY")
+        mode.get_style_context().add_class("badge")
+        mode.get_style_context().add_class("accent")
+        head.pack_start(dot, False, False, 0)
+        head.pack_start(title, False, False, 0)
+        head.pack_end(mode, False, False, 0)
+        self.pack_start(head, False, False, 0)
+
+        self.entry = Gtk.Entry()
+        self.entry.get_style_context().add_class("request")
+        self.entry.set_placeholder_text("اكتب طلبك بالدارجة…")
+        self.entry.set_margin_start(14)
+        self.entry.set_margin_end(14)
+        self.entry.connect("activate", self.on_request)
+        self.pack_start(self.entry, False, False, 6)
+
+        # REQUEST
+        self.pack_start(self.label("REQUEST", "section"), False, False, 4)
+        self.request_lbl = Gtk.Label(label="—")
+        self.request_lbl.get_style_context().add_class("ar")
+        self.request_lbl.set_line_wrap(True)
+        self.request_lbl.set_xalign(1.0)
+        self.request_lbl.set_margin_start(14)
+        self.request_lbl.set_margin_end(14)
+        self.pack_start(self.request_lbl, False, False, 2)
+
+        # COMMAND
+        self.pack_start(self.label("COMMAND", "section"), False, False, 8)
+        cmdbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        cmdbox.get_style_context().add_class("command")
+        cmdbox.set_margin_start(14)
+        cmdbox.set_margin_end(14)
+        self.command_lbl = Gtk.Label(label="—")
+        self.command_lbl.get_style_context().add_class("mono-strong")
+        self.command_lbl.set_xalign(0.0)
+        self.command_lbl.set_line_wrap(True)
+        self.command_lbl.set_selectable(True)
+        self.command_lbl.set_margin_start(10)
+        self.command_lbl.set_margin_end(10)
+        self.command_lbl.set_margin_top(8)
+        self.command_lbl.set_margin_bottom(8)
+        cmdbox.pack_start(self.command_lbl, False, False, 0)
+        self.pack_start(cmdbox, False, False, 0)
+
+        # badges
+        self.badges = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.badges.set_margin_start(14)
+        self.badges.set_margin_end(14)
+        self.badges.set_margin_top(6)
+        self.pack_start(self.badges, False, False, 0)
+
+        # WHY
+        self.pack_start(self.label("WHY", "section"), False, False, 10)
+        self.why_lbl = Gtk.Label(label="—")
+        self.why_lbl.get_style_context().add_class("why")
+        self.why_lbl.set_line_wrap(True)
+        self.why_lbl.set_xalign(1.0)
+        self.why_lbl.set_margin_start(14)
+        self.why_lbl.set_margin_end(14)
+        self.pack_start(self.why_lbl, False, False, 2)
+
+        # PLAN
+        self.pack_start(self.label("PLAN", "section"), False, False, 10)
+        self.plan_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.plan_box.set_margin_start(14)
+        self.plan_box.set_margin_end(14)
+        self.pack_start(self.plan_box, False, False, 2)
+
+        spacer = Gtk.Box()
+        self.pack_start(spacer, True, True, 0)
+
+        # buttons
+        btns = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        btns.set_margin_start(14)
+        btns.set_margin_end(14)
+        btns.set_margin_bottom(6)
+        self.run_btn = Gtk.Button(label="شغل")
+        self.run_btn.get_style_context().add_class("run")
+        self.run_btn.set_sensitive(False)
+        self.run_btn.connect("clicked", self.on_run)
+        self.stop_btn = Gtk.Button(label="وقف")
+        self.stop_btn.get_style_context().add_class("stop")
+        self.stop_btn.connect("clicked", self.on_stop)
+        btns.pack_start(self.run_btn, True, True, 0)
+        btns.pack_start(self.stop_btn, True, True, 0)
+        self.pack_start(btns, False, False, 0)
+
+        hint = Gtk.Label(label="ENTER = إرسال   ·   ESC = وقف")
+        hint.get_style_context().add_class("mono")
+        hint.set_margin_bottom(8)
+        self.pack_start(hint, False, False, 0)
+
+        self.journal_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        self.journal_box.set_margin_start(14)
+        self.journal_box.set_margin_end(14)
+        self.journal_box.set_margin_bottom(12)
+        self.pack_start(self.label("JOURNAL · AGENT", "section"), False, False, 4)
+        self.pack_start(self.journal_box, False, False, 0)
+        self.add_journal("agent: ready, waiting for a request")
+
+    def label(self, text, klass):
+        lbl = Gtk.Label(label=text)
+        lbl.get_style_context().add_class(klass)
+        lbl.set_xalign(0.0)
+        lbl.set_margin_start(14)
+        lbl.set_margin_end(14)
+        return lbl
+
+    def add_journal(self, text):
+        entry = core.journal(text)
+        lbl = Gtk.Label(label=entry)
+        lbl.get_style_context().add_class("journal")
+        lbl.set_xalign(0.0)
+        self.journal_box.pack_start(lbl, False, False, 0)
+        children = self.journal_box.get_children()
+        if len(children) > 5:
+            self.journal_box.remove(children[0])
+        self.journal_box.show_all()
+
+    def set_badges(self, level, reasons, command):
+        for child in self.badges.get_children():
+            self.badges.remove(child)
+        items = [("خطر · " + {"low": "منخفض", "medium": "متوسط", "high": "عالي"}[level], level)]
+        if "sudo" in command or "pkexec" in command:
+            items.append(("SUDO", "medium"))
+        if any(w in command for w in ("rm ", "mkfs", "dd ")):
+            items.append(("غير راجع", "high"))
+        for text, klass in items:
+            b = Gtk.Label(label=text)
+            b.get_style_context().add_class("badge")
+            b.get_style_context().add_class(klass)
+            self.badges.pack_start(b, False, False, 0)
+        self.badges.show_all()
+
+    def set_plan(self, steps, current=0):
+        for child in self.plan_box.get_children():
+            self.plan_box.remove(child)
+        for i, step in enumerate(steps):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            num = Gtk.Label(label=str(i + 1))
+            num.get_style_context().add_class("mono")
+            txt = Gtk.Label(label=step)
+            txt.get_style_context().add_class("ar" if any("\u0600" <= ch <= "\u06FF" for ch in step) else "mono")
+            txt.set_xalign(0.0)
+            row.pack_start(num, False, False, 0)
+            row.pack_start(txt, False, False, 0)
+            if i == current:
+                badge = Gtk.Label(label="EN COURS")
+                badge.get_style_context().add_class("badge")
+                badge.get_style_context().add_class("accent")
+                row.pack_end(badge, False, False, 0)
+            self.plan_box.pack_start(row, False, False, 0)
+        self.plan_box.show_all()
+
+    def on_request(self, entry):
+        text = entry.get_text().strip()
+        if not text:
+            return
+        entry.set_text("")
+        self.request_lbl.set_text(text)
+        self.command_lbl.set_text("…")
+        self.why_lbl.set_text("…")
+        self.run_btn.set_sensitive(False)
+        self.add_journal("agent: intent parsed from request")
+        threading.Thread(target=self._ask, args=(text,), daemon=True).start()
+
+    def _ask(self, text):
+        try:
+            raw = core.ask_model(core.build_messages(text, self.history), self.cfg)
+        except RuntimeError as exc:
+            GLib.idle_add(self._fail, str(exc))
+            return
+        GLib.idle_add(self._show, core.parse_reply(raw), raw)
+
+    def _fail(self, message):
+        self.command_lbl.set_text("—")
+        self.why_lbl.set_text(message)
+        self.add_journal("agent: provider error, nothing executed")
+        return False
+
+    def _show(self, obj, raw):
+        cmd = (obj.get("command") or "").strip()
+        self.history.append({"role": "assistant", "content": raw})
+        if not cmd:
+            self.command_lbl.set_text("—")
+            self.why_lbl.set_text((obj.get("say") or "").strip())
+            self.add_journal("agent: answer only, no command")
+            self.set_plan([])
+            return False
+        level, reason, _ = core.assess_risk(cmd, obj.get("risk"))
+        self.command_lbl.set_text(cmd)
+        self.why_lbl.set_text((obj.get("why") or "").strip())
+        self.set_badges(level, [reason], cmd)
+        self.set_plan(["فحص الطلب", "اقتراح الأمر", "الانتظار قبل التنفيذ"], 1)
+        self.run_btn.set_sensitive(True)
+        self.proposal = cmd
+        self.add_journal("agent: policy check → risk=%s" % level)
+        self.add_journal("agent: waiting for user confirmation (no command executed yet)")
+        return False
+
+    def on_run(self, _btn):
+        if not self.proposal:
+            return
+        cmd = self.proposal
+        self.run_btn.set_sensitive(False)
+        self.set_plan(["فحص الطلب", "اقتراح الأمر", "تنفيذ الأمر"], 2)
+        self.add_journal("agent: approved by user, running")
+        self.console.run(cmd)
+        self.proposal = None
+
+    def on_stop(self, _btn):
+        self.proposal = None
+        self.run_btn.set_sensitive(False)
+        self.command_lbl.set_text("—")
+        self.why_lbl.set_text("توقّف. ما تنفّذ والو.")
+        self.set_plan([])
+        self.add_journal("agent: stopped by user, nothing executed")
+
+
+class Window(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="tahriyne-agent")
+        self.set_default_size(1400, 760)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        left.get_style_context().add_class("panel")
+        self.console = Console()
+        left.pack_start(self.console, True, True, 0)
+        box.pack_start(left, True, True, 0)
+
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        right.get_style_context().add_class("panel")
+        right.set_size_request(460, -1)
+        self.panel = AgentPanel(self.console)
+        right.pack_start(self.panel, True, True, 0)
+        box.pack_start(right, False, False, 12)
+
+        self.add(box)
+        self.connect("key-press-event", self.on_key)
+
+    def on_key(self, _w, event):
+        if event.keyval == Gdk.KEY_Escape:
+            self.panel.on_stop(None)
+            return True
+        return False
+
+
+def main():
+    css()
+    win = Window()
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

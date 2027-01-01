@@ -1,7 +1,7 @@
 {
- "version": "1.2",
- "updated": "2026-12-25",
- "note": "Arabic catalogue for Tahriyne Store. Package names, versions and arch lists were checked against the bookworm Packages index for amd64 and i386; the interface strings are Arabic and the sizes use Arabic units.",
+ "version": "1.3",
+ "updated": "2027-01-01",
+ "note": "Arabic catalogue for Tahriyne Store, Zellige edition. Adds the Android entry (Waydroid, installed on click), Wine and the analysis set: forensics, encryption. Package names checked against the bookworm index.",
  "categories": [
   {
    "id": "all",
@@ -54,6 +54,18 @@
   {
    "id": "tools-system",
    "label": "أدوات · النظام"
+  },
+  {
+   "id": "tools-android",
+   "label": "أدوات · أندرويد"
+  },
+  {
+   "id": "tools-forensics",
+   "label": "أدوات · التحليل الجنائي"
+  },
+  {
+   "id": "tools-crypto",
+   "label": "أدوات · التشفير"
   }
  ],
  "apps": [
@@ -890,6 +902,165 @@
    "setup": "ollama",
    "size": "≈ 1 غيغا + النماذج",
    "version": ""
+  },
+  {
+   "id": "waydroid",
+   "name": "أندرويد (Waydroid)",
+   "category": "tools-android",
+   "tagline": "تطبيقات أندرويد داخل النظام. كيحمّل شي غيغا مرة وحدة، وكيحتاج رام. الألعاب الثقيلة ما كتخدمش مزيان.",
+   "replaces": "",
+   "packages": [],
+   "setup": "waydroid",
+   "arch": [
+    "amd64"
+   ],
+   "licence": "GPL-3.0",
+   "size": "≈ 1.1 غيغا",
+   "version": ""
+  },
+  {
+   "id": "wine",
+   "name": "Wine",
+   "category": "tools-android",
+   "tagline": "تشغيل برامج ويندوز. مثبّت من قبل فالقرص: كليكي على أي .exe وكيتفتح.",
+   "replaces": "",
+   "packages": [
+    "wine"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "LGPL-2.1+",
+   "size": "مثبّت",
+   "version": "8.0"
+  },
+  {
+   "id": "sleuthkit",
+   "name": "The Sleuth Kit",
+   "category": "tools-forensics",
+   "tagline": "تحليل صور الأقراص وأنظمة الملفات: ملفات محذوفة، خط زمني، وقراءة ntfs/ext.",
+   "replaces": "",
+   "packages": [
+    "sleuthkit"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "CPL / GPL",
+   "size": "≈ 20 ميغا",
+   "version": "4.11.1"
+  },
+  {
+   "id": "foremost",
+   "name": "Foremost",
+   "category": "tools-forensics",
+   "tagline": "كيستخرج الملفات من صورة قرص بالبصمة ديالها (jpg, pdf, zip…) ولو كان النظام ممسوح.",
+   "replaces": "",
+   "packages": [
+    "foremost"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "public domain",
+   "size": "≈ 1 ميغا",
+   "version": "1.5.7"
+  },
+  {
+   "id": "binwalk",
+   "name": "Binwalk",
+   "category": "tools-forensics",
+   "tagline": "تحليل الملفات الثنائية والأرشيفات والصور: شنو دايل داخل ملف غريب.",
+   "replaces": "",
+   "packages": [
+    "binwalk"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "MIT",
+   "size": "≈ 12 ميغا",
+   "version": "2.3.4"
+  },
+  {
+   "id": "exiftool",
+   "name": "ExifTool",
+   "category": "tools-forensics",
+   "tagline": "قراءة وتنقية الميتاداتا: فين تصوّرت الصورة، وبأي كاميرا، وواش تنقّات.",
+   "replaces": "",
+   "packages": [
+    "libimage-exiftool-perl"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "Artistic / GPL",
+   "size": "≈ 30 ميغا",
+   "version": "12.57"
+  },
+  {
+   "id": "scalpel",
+   "name": "Scalpel",
+   "category": "tools-forensics",
+   "tagline": "استخراج الملفات من صورة قرص بقواعد كتحددها نتا (نسخة سريعة من foremost).",
+   "replaces": "",
+   "packages": [
+    "scalpel"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "GPL-2.0",
+   "size": "≈ 1 ميغا",
+   "version": "2.1"
+  },
+  {
+   "id": "gnupg",
+   "name": "GnuPG",
+   "category": "tools-crypto",
+   "tagline": "تشفير وتوقيع الملفات والرسائل. مفتاحك كيبقى عندك.",
+   "replaces": "",
+   "packages": [
+    "gnupg"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "GPL-3.0",
+   "size": "≈ 12 ميغا",
+   "version": "2.2.40"
+  },
+  {
+   "id": "age",
+   "name": "age",
+   "category": "tools-crypto",
+   "tagline": "تشفير بسيط من الطرفية، بمفتاح ولا بpassphrase، بلا إعدادات معقدة.",
+   "replaces": "",
+   "packages": [
+    "age"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "BSD-3-Clause",
+   "size": "≈ 6 ميغا",
+   "version": "1.1.1"
+  },
+  {
+   "id": "openssl",
+   "name": "OpenSSL",
+   "category": "tools-crypto",
+   "tagline": "الشهادة والتشفير: بصمات، شهادات، وتجريب اتصالات TLS.",
+   "replaces": "",
+   "packages": [
+    "openssl"
+   ],
+   "arch": [
+    "amd64"
+   ],
+   "licence": "Apache-2.0",
+   "size": "≈ 4 ميغا",
+   "version": "3.0.11"
   }
  ]
 }

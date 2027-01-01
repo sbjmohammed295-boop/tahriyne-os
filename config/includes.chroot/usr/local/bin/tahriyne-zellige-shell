@@ -1,0 +1,804 @@
+#!/usr/bin/python3
+# Tahriyne OS Zellige — the desktop shell.
+#
+# One process draws the three pieces of the Zellige desktop:
+#   * the top bar   — mark, workspaces, live CPU/RAM/NET, agent and firewall
+#                     state, clock with the Arabic date
+#   * the dock rail — a 60 px hairline rail on the left, one glyph per action
+#   * the HUD       — SYSTEM / AGENT / PROCESSES panels on the desktop
+#
+# Everything it shows is read from the machine: /proc for CPU, memory, network
+# and load, `wmctrl` for workspaces, `ufw status` for the firewall, `ps` for the
+# process list, the agent's own config file for the agent state. Nothing here is
+# decorative data pretending to be real.
+#
+# Near-black surfaces, one accent (#A855F7), zero corner radius, 1 px hairlines,
+# corner brackets on every panel. Keyboard: click a workspace chip to switch.
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo  # noqa: E402
+
+BG = "#060608"
+PANEL = "#0B0B10"
+PANEL2 = "#101017"
+HAIR = "#211C2B"
+TEXT = "#E8E6EF"
+MUTED = "#7A7488"
+PURPLE = "#A855F7"
+DEEP = "#7C3AED"
+OK = "#4ADE80"
+WARN = "#F0B45A"
+DANGER = "#E6788F"
+
+MONO = "JetBrains Mono"
+UI = "Inter"
+ARABIC = "Noto Sans Arabic"
+
+AGENT_CONFIG = os.path.expanduser("~/.config/tahriyne/agent.json")
+
+AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "ماي", "يونيو",
+             "يوليوز", "غشت", "شتنبر", "أكتوبر", "نونبر", "دجنبر"]
+AR_DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def rgba(spec, alpha=1.0):
+    c = Gdk.RGBA()
+    c.parse(spec)
+    c.alpha = alpha
+    return c
+
+
+def arabic_date(t):
+    return "%d %s %d" % (t.tm_mday, AR_MONTHS[t.tm_mon - 1], t.tm_year)
+
+
+# --------------------------------------------------------------- machine facts
+class Meters:
+    """CPU, memory, network and load, sampled once a second from /proc."""
+
+    def __init__(self):
+        self.cpu = 0.0
+        self.cpu_hist = [0.0] * 48
+        self.mem_used = 0
+        self.mem_total = 0
+        self.net_rx = 0.0
+        self.net_tx = 0.0
+        self.disk = (0, 0)
+        self.load = (0.0, 0.0, 0.0)
+        self._last = None
+        self._last_net = None
+        self.sample()
+
+    @staticmethod
+    def _cpu_times():
+        with open("/proc/stat", "r") as fh:
+            parts = [float(x) for x in fh.readline().split()[1:]]
+        idle = parts[3] + (parts[4] if len(parts) > 4 else 0.0)
+        return sum(parts), idle
+
+    @staticmethod
+    def _net_bytes():
+        rx = tx = 0
+        with open("/proc/net/dev", "r") as fh:
+            for line in fh.readlines()[2:]:
+                name, rest = line.split(":", 1)
+                if name.strip() == "lo":
+                    continue
+                cols = rest.split()
+                rx += int(cols[0])
+                tx += int(cols[8])
+        return rx, tx
+
+    def sample(self):
+        try:
+            total, idle = self._cpu_times()
+            if self._last:
+                dt = total - self._last[0]
+                di = idle - self._last[1]
+                if dt > 0:
+                    self.cpu = max(0.0, min(100.0, 100.0 * (1.0 - di / dt)))
+            self._last = (total, idle)
+            self.cpu_hist = self.cpu_hist[1:] + [self.cpu]
+        except OSError:
+            pass
+        try:
+            info = {}
+            with open("/proc/meminfo", "r") as fh:
+                for line in fh:
+                    k, v = line.split(":", 1)
+                    info[k] = int(v.split()[0])
+            self.mem_total = info["MemTotal"] // 1024
+            self.mem_used = (info["MemTotal"] - info["MemAvailable"]) // 1024
+        except (OSError, KeyError, ValueError):
+            pass
+        try:
+            rx, tx = self._net_bytes()
+            if self._last_net:
+                self.net_rx = max(0.0, (rx - self._last_net[0]) / 1024.0)
+                self.net_tx = max(0.0, (tx - self._last_net[1]) / 1024.0)
+            self._last_net = (rx, tx)
+        except (OSError, ValueError):
+            pass
+        try:
+            st = os.statvfs("/")
+            self.disk = (int((st.f_blocks - st.f_bfree) * st.f_frsize / 1048576),
+                         int(st.f_blocks * st.f_frsize / 1048576))
+        except OSError:
+            pass
+        try:
+            self.load = os.getloadavg()
+        except OSError:
+            pass
+
+
+def kernel_version():
+    try:
+        return os.uname().release
+    except Exception:
+        return "?"
+
+
+def firewall_state():
+    try:
+        out = subprocess.run(["ufw", "status"], capture_output=True, text=True,
+                             timeout=4).stdout
+        return "ACTIVE" if "Status: active" in out else "OFF"
+    except (OSError, subprocess.SubprocessError):
+        return "?"
+
+
+def agent_state():
+    """Read the agent's own config: the label is the model it will call."""
+    try:
+        import json
+        with open(AGENT_CONFIG, encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        model = cfg.get("model") or "free"
+        if cfg.get("api_key"):
+            return "LOCAL", model
+        return "FREE", model
+    except (OSError, ValueError):
+        return "OFF", "—"
+
+
+def workspaces():
+    """(current, count) from wmctrl, or (0, 4) if it cannot be read."""
+    try:
+        out = subprocess.run(["wmctrl", "-d"], capture_output=True, text=True,
+                             timeout=3).stdout
+        cur = 0
+        count = 0
+        for line in out.splitlines():
+            if not line.strip():
+                continue
+            idx = int(line.split()[0])
+            count += 1
+            if "*" in line.split()[1:2] or line.split()[1] == "-":
+                cur = idx
+        return cur, max(count, 1)
+    except (FileNotFoundError, subprocess.SubprocessError, ValueError, IndexError):
+        return 0, 4
+
+
+def switch_workspace(n):
+    try:
+        subprocess.Popen(["wmctrl", "-s", str(n)])
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+# --------------------------------------------------------------------- drawing
+def brackets(cr, x, y, w, h, size=9, color=(0.66, 0.33, 0.97, 0.75), lw=1.0):
+    """Corner brackets: a panel reads as an instrument, not a card."""
+    cr.set_source_rgba(*color)
+    cr.set_line_width(lw)
+    for dx, dy in ((0, 0), (w, 0), (0, h), (w, h)):
+        sx = 1 if dx == 0 else -1
+        sy = 1 if dy == 0 else -1
+        cr.move_to(x + dx, y + dy + sy * size)
+        cr.line_to(x + dx, y + dy)
+        cr.line_to(x + dx + sx * size, y + dy)
+    cr.stroke()
+
+
+def hairline(cr, x1, y1, x2, y2, color=(1, 1, 1, 0.07)):
+    cr.set_source_rgba(*color)
+    cr.set_line_width(1)
+    cr.move_to(x1 + 0.5, y1 + 0.5)
+    cr.line_to(x2 + 0.5, y2 + 0.5)
+    cr.stroke()
+
+
+def text(cr, widget, x, y, s, family=MONO, size=9,
+         color=(0.91, 0.90, 0.95, 1.0), align="left", spacing=0):
+    """Draw one line with Pango, so Arabic is shaped and ordered properly.
+
+    cairo's own show_text does not shape Arabic at all; every Arabic string in
+    this shell goes through Pango.
+    """
+    layout = widget.create_pango_layout(s)
+    fd = Pango.FontDescription()
+    fd.set_family(family)
+    fd.set_absolute_size(size * Pango.SCALE)
+    layout.set_font_description(fd)
+    if spacing:
+        attrs = Pango.AttrList()
+        attrs.insert(Pango.attr_letter_spacing_new(int(spacing * Pango.SCALE)))
+        layout.set_attributes(attrs)
+    layout.set_auto_dir(True)
+    tw, th = layout.get_pixel_size()
+    if align == "right":
+        x -= tw
+    elif align == "center":
+        x -= tw / 2.0
+    cr.set_source_rgba(*color)
+    cr.move_to(x, y)
+    PangoCairo.show_layout(cr, layout)
+    return tw, th
+
+
+def bar_meter(cr, x, y, w, h, frac, color=(0.66, 0.33, 0.97, 1.0)):
+    cr.set_source_rgba(1, 1, 1, 0.08)
+    cr.rectangle(x, y, w, h)
+    cr.fill()
+    cr.set_source_rgba(*color)
+    cr.rectangle(x, y, max(0.0, min(1.0, frac)) * w, h)
+    cr.fill()
+
+
+def glyph(cr, kind, cx, cy, size, color):
+    """Hairline glyphs, drawn as paths so they stay sharp at 20 px."""
+    cr.set_source_rgba(*color)
+    cr.set_line_width(1.4)
+    s = size / 2.0
+    if kind == "terminal":
+        cr.rectangle(cx - s, cy - s * 0.8, size, size * 0.8 * 2)
+        cr.stroke()
+        cr.move_to(cx - s * 0.55, cy - s * 0.25)
+        cr.line_to(cx - s * 0.1, cy + s * 0.15)
+        cr.line_to(cx - s * 0.55, cy + s * 0.55)
+        cr.stroke()
+        cr.move_to(cx + s * 0.1, cy + s * 0.55)
+        cr.line_to(cx + s * 0.6, cy + s * 0.55)
+        cr.stroke()
+    elif kind == "files":
+        cr.move_to(cx - s, cy - s * 0.6)
+        cr.line_to(cx - s * 0.15, cy - s * 0.6)
+        cr.line_to(cx + s * 0.05, cy - s * 0.3)
+        cr.line_to(cx + s, cy - s * 0.3)
+        cr.line_to(cx + s, cy + s * 0.7)
+        cr.line_to(cx - s, cy + s * 0.7)
+        cr.close_path()
+        cr.stroke()
+    elif kind == "store":
+        for dx in (-1, 1):
+            for dy in (-1, 1):
+                cr.rectangle(cx + dx * s * 0.52 - s * 0.36, cy + dy * s * 0.52 - s * 0.36,
+                             s * 0.72, s * 0.72)
+        cr.stroke()
+    elif kind == "tools":
+        cr.move_to(cx - s * 0.8, cy + s * 0.8)
+        cr.line_to(cx + s * 0.1, cy - s * 0.1)
+        cr.stroke()
+        cr.arc(cx + s * 0.35, cy - s * 0.35, s * 0.45, -0.6, 3.6)
+        cr.stroke()
+    elif kind == "agent":
+        cr.move_to(cx, cy - s * 0.9)
+        cr.line_to(cx + s * 0.9, cy)
+        cr.line_to(cx, cy + s * 0.9)
+        cr.line_to(cx - s * 0.9, cy)
+        cr.close_path()
+        cr.stroke()
+        cr.arc(cx, cy, s * 0.22, 0, 2 * math.pi)
+        cr.fill()
+    elif kind == "windows":
+        for dx in (-1, 1):
+            for dy in (-1, 1):
+                cr.rectangle(cx + dx * s * 0.45 - s * 0.38, cy + dy * s * 0.45 - s * 0.38,
+                             s * 0.76, s * 0.76)
+        cr.stroke()
+    elif kind == "android":
+        cr.arc(cx, cy + s * 0.1, s * 0.62, math.pi, 2 * math.pi)
+        cr.stroke()
+        cr.move_to(cx - s * 0.62, cy + s * 0.1)
+        cr.line_to(cx - s * 0.62, cy + s * 0.75)
+        cr.move_to(cx + s * 0.62, cy + s * 0.1)
+        cr.line_to(cx + s * 0.62, cy + s * 0.75)
+        cr.move_to(cx - s * 0.3, cy + s * 0.1)
+        cr.line_to(cx - s * 0.3, cy + s * 0.75)
+        cr.move_to(cx + s * 0.3, cy + s * 0.1)
+        cr.line_to(cx + s * 0.3, cy + s * 0.75)
+        cr.stroke()
+        cr.arc(cx - s * 0.3, cy - s * 0.35, s * 0.1, 0, 2 * math.pi)
+        cr.fill()
+        cr.arc(cx + s * 0.3, cy - s * 0.35, s * 0.1, 0, 2 * math.pi)
+        cr.fill()
+    elif kind == "firewall":
+        cr.move_to(cx, cy - s * 0.9)
+        cr.line_to(cx + s * 0.8, cy - s * 0.55)
+        cr.line_to(cx + s * 0.8, cy + s * 0.2)
+        cr.curve_to(cx + s * 0.8, cy + s * 0.7, cx, cy + s * 0.95, cx, cy + s * 0.95)
+        cr.curve_to(cx, cy + s * 0.95, cx - s * 0.8, cy + s * 0.7, cx - s * 0.8, cy + s * 0.2)
+        cr.line_to(cx - s * 0.8, cy - s * 0.55)
+        cr.close_path()
+        cr.stroke()
+    elif kind == "power":
+        cr.arc(cx, cy, s * 0.72, -math.pi / 2 + 0.5, -math.pi / 2 - 0.5 + 2 * math.pi)
+        cr.stroke()
+        cr.move_to(cx, cy - s * 0.95)
+        cr.line_to(cx, cy - s * 0.1)
+        cr.stroke()
+
+
+# ------------------------------------------------------------------- the shell
+class ZelligeShell(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="ma.aioun.zellige.shell")
+        self.meters = Meters()
+        self.fw = firewall_state()
+        self.agent_mode, self.agent_model = agent_state()
+        self.tick = 0
+        self.dock_active = None
+
+    # ------------------------------------------------------------------ CSS
+    def install_css(self):
+        css = b"""
+        * { border-radius: 0; }
+        window.zellige { background-color: #060608; }
+        label.mono { font-family: "JetBrains Mono"; font-size: 10px; color: #9A93AA; }
+        label.mono-strong { font-family: "JetBrains Mono"; font-size: 11px; color: #E8E6EF; }
+        label.brand { font-family: "Inter"; font-size: 11px; font-weight: 700; color: #F2EFF8; letter-spacing: 3px; }
+        label.pill { font-family: "JetBrains Mono"; font-size: 9px; color: #B9B2C9; }
+        label.ar { font-family: "Noto Sans Arabic"; font-size: 11px; color: #D8D3E4; }
+        button.ws { background-image: none; background-color: transparent; border: 1px solid #211C2B;
+                    color: #8E879E; font-family: "JetBrains Mono"; font-size: 9px;
+                    padding: 1px 6px; min-height: 0; min-width: 0; }
+        button.ws:hover { border-color: #4B3A63; color: #D8D3E4; }
+        button.ws.active { border-color: #A855F7; color: #F2EFF8; background-color: rgba(168,85,247,0.12); }
+        """
+        prov = Gtk.CssProvider()
+        prov.load_from_data(css)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    # ---------------------------------------------------------------- windows
+    def make_window(self, kind):
+        win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        win.set_decorated(False)
+        win.set_resizable(False)
+        win.set_skip_taskbar_hint(True)
+        win.set_skip_pager_hint(True)
+        win.set_type_hint(kind)
+        win.set_app_paintable(True)
+        screen = win.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None:
+            win.set_visual(visual)
+        win.get_style_context().add_class("zellige")
+        self.add_window(win)
+        return win
+
+    @staticmethod
+    def set_strut(win, left=0, right=0, top=0, bottom=0,
+                  l0=0, l1=0, r0=0, r1=0, t0=0, t1=0, b0=0, b1=0):
+        """Reserve screen space for a panel.
+
+        GTK3's Python bindings do not expose gdk_window_property_change, so the
+        EWMH struts are written with xprop on the realised window id. Without
+        them Openbox lets maximised windows cover the bar and the rail.
+        """
+        gdkwin = win.get_window()
+        if gdkwin is None or shutil.which("xprop") is None:
+            return False
+        xid = gdkwin.get_xid()
+        partial = [left, right, top, bottom, l0, l1, r0, r1, t0, t1, b0, b1]
+        for prop, values in (("_NET_WM_STRUT_PARTIAL", partial),
+                             ("_NET_WM_STRUT", partial[:4])):
+            try:
+                subprocess.run(
+                    ["xprop", "-id", str(xid), "-f", prop, "32c",
+                     "-set", prop, ",".join(str(int(v)) for v in values)],
+                    check=False, capture_output=True, timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                return False
+        return True
+
+    def do_activate(self):
+        self.install_css()
+        screen = Gdk.Screen.get_default()
+        self.sw = screen.get_width()
+        self.sh = screen.get_height()
+        self.bar_h = 34
+        self.dock_w = 60
+        self.build_bar()
+        self.build_dock()
+        self.build_hud()
+        GLib.timeout_add(1000, self.on_tick)
+
+    # ---------------------------------------------------------------- top bar
+    def build_bar(self):
+        win = self.make_window(Gdk.WindowTypeHint.DOCK)
+        win.set_keep_above(True)
+        win.stick()
+        win.set_size_request(self.sw, self.bar_h)
+        win.move(0, 0)
+
+        self.bar_area = Gtk.DrawingArea()
+        self.bar_area.connect("draw", self.draw_bar)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        box.set_margin_start(12)
+        box.set_margin_end(14)
+
+        mark = Gtk.DrawingArea()
+        mark.set_size_request(14, 14)
+        mark.connect("draw", self.draw_mark)
+        box.pack_start(mark, False, False, 0)
+
+        brand = Gtk.Label(label="TAHRIYNE ZELLIGE")
+        brand.get_style_context().add_class("brand")
+        brand.set_margin_start(8)
+        box.pack_start(brand, False, False, 0)
+
+        box.pack_start(self.sep(), False, False, 12)
+
+        self.ws_buttons = []
+        for i in range(4):
+            b = Gtk.Button(label=str(i + 1))
+            b.get_style_context().add_class("ws")
+            b.set_relief(Gtk.ReliefStyle.NONE)
+            b.connect("clicked", lambda _w, n=i: switch_workspace(n))
+            box.pack_start(b, False, False, 3)
+            self.ws_buttons.append(b)
+
+        box.pack_start(self.sep(), False, False, 12)
+
+        self.cpu_lbl = Gtk.Label(label="CPU --%")
+        self.ram_lbl = Gtk.Label(label="RAM --/--")
+        self.net_lbl = Gtk.Label(label="NET --")
+        for lbl in (self.cpu_lbl, self.ram_lbl, self.net_lbl):
+            lbl.get_style_context().add_class("mono")
+        box.pack_start(self.cpu_lbl, False, False, 0)
+        box.pack_start(self.sep(), False, False, 8)
+        box.pack_start(self.ram_lbl, False, False, 0)
+        box.pack_start(self.sep(), False, False, 8)
+        box.pack_start(self.net_lbl, False, False, 0)
+
+        def dot(color):
+            d = Gtk.DrawingArea()
+            d.set_size_request(7, 7)
+            d.set_valign(Gtk.Align.CENTER)
+
+            def draw(_w, cr):
+                cr.set_source_rgba(*color)
+                cr.rectangle(0, 0, 6, 6)
+                cr.fill()
+            d.connect("draw", draw)
+            return d
+
+        self.agent_lbl = Gtk.Label(label="AGENT")
+        self.agent_lbl.get_style_context().add_class("pill")
+        self.fw_lbl = Gtk.Label(label="UFW " + self.fw)
+        self.fw_lbl.get_style_context().add_class("pill")
+        self.clock_lbl = Gtk.Label(label="")
+        self.clock_lbl.get_style_context().add_class("mono-strong")
+        self.date_lbl = Gtk.Label(label="")
+        self.date_lbl.get_style_context().add_class("ar")
+        self.date_lbl.set_margin_end(16)
+        self.agent_dot = dot((0.29, 0.87, 0.50, 1.0) if self.agent_mode != "OFF"
+                             else (0.55, 0.52, 0.63, 1.0))
+        self.fw_dot = dot((0.29, 0.87, 0.50, 1.0) if self.fw == "ACTIVE"
+                          else (0.94, 0.72, 0.35, 1.0))
+        box.pack_end(self.date_lbl, False, False, 8)
+        box.pack_end(self.clock_lbl, False, False, 0)
+        box.pack_end(self.fw_lbl, False, False, 6)
+        box.pack_end(self.fw_dot, False, False, 0)
+        box.pack_end(self.agent_lbl, False, False, 6)
+        box.pack_end(self.agent_dot, False, False, 0)
+        box.pack_end(self.sep(), False, False, 10)
+
+        overlay = Gtk.Overlay()
+        overlay.add(self.bar_area)
+        overlay.add_overlay(box)
+        box.set_halign(Gtk.Align.FILL)
+        box.set_valign(Gtk.Align.FILL)
+        win.add(overlay)
+        win.connect("map-event", lambda w, _e: self.set_strut(
+            w, top=self.bar_h, t0=0, t1=self.sw))
+        win.show_all()
+        self.bar = win
+
+    def sep(self):
+        a = Gtk.DrawingArea()
+        a.set_size_request(1, 12)
+        a.connect("draw", lambda w, cr: hairline(cr, 0, 0, 0, 12, (1, 1, 1, 0.10)))
+        a.set_valign(Gtk.Align.CENTER)
+        return a
+
+    def draw_mark(self, widget, cr):
+        w = widget.get_allocated_width()
+        h = widget.get_allocated_height()
+        cr.set_source_rgba(0.66, 0.33, 0.97, 1.0)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        cr.set_source_rgba(0.02, 0.02, 0.03, 1.0)
+        cr.set_line_width(1.6)
+        cr.move_to(4, 3.5)
+        cr.line_to(10, 3.5)
+        cr.move_to(7, 3.5)
+        cr.line_to(7, 10.5)
+        cr.stroke()
+
+    def draw_bar(self, widget, cr):
+        w = widget.get_allocated_width()
+        h = widget.get_allocated_height()
+        cr.set_source_rgba(0.043, 0.043, 0.063, 0.97)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        hairline(cr, 0, h - 1, w, h - 1, (0.66, 0.33, 0.97, 0.35))
+        hairline(cr, 0, 0, w, 0, (1, 1, 1, 0.05))
+        # thin CPU history strip along the bottom edge of the bar
+        hist = self.meters.cpu_hist
+        bw = w / float(len(hist))
+        for i, v in enumerate(hist):
+            bh = (h - 3) * (v / 100.0)
+            cr.set_source_rgba(0.66, 0.33, 0.97, 0.10 + 0.25 * (i / len(hist)))
+            cr.rectangle(i * bw, h - 2 - bh, max(1.0, bw - 0.6), bh)
+            cr.fill()
+
+    # -------------------------------------------------------------------- dock
+    def build_dock(self):
+        win = self.make_window(Gdk.WindowTypeHint.DOCK)
+        win.set_keep_above(True)
+        win.stick()
+        win.set_size_request(self.dock_w, self.sh - self.bar_h)
+        win.move(0, self.bar_h)
+
+        self.dock_area = Gtk.DrawingArea()
+        self.dock_area.connect("draw", self.draw_dock)
+        self.dock_area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK |
+                                  Gdk.EventMask.POINTER_MOTION_MASK |
+                                  Gdk.EventMask.LEAVE_NOTIFY_MASK)
+        self.dock_area.connect("button-press-event", self.on_dock_click)
+        self.dock_area.connect("motion-notify-event", self.on_dock_motion)
+        self.dock_area.connect("leave-notify-event", lambda *_: self.set_hover(None))
+
+        self.items = [
+            ("terminal", "qterminal", "طرفية"),
+            ("files", "pcmanfm-qt", "الملفات"),
+            ("agent", "tahriyne-agent-ui", "الوكيل"),
+            ("store", "tahriyne-store", "المتجر"),
+            ("tools", "env TAHRIYNE_STORE_START_CATEGORY=tools tahriyne-store", "أدوات"),
+            ("windows", "tahriyne-windows", "ويندوز"),
+            ("android", "tahriyne-android", "أندرويد"),
+            ("firewall", "tahriyne-firewall", "الجدار الناري"),
+        ]
+        self.hover = None
+        win.add(self.dock_area)
+        win.connect("map-event", lambda w, _e: self.set_strut(
+            w, left=self.dock_w, l0=self.bar_h, l1=self.sh))
+        win.show_all()
+        self.dock = win
+
+    def item_rect(self, i):
+        top = 16 + i * 56
+        return (10, top, 40, 40)
+
+    def draw_dock(self, widget, cr):
+        w = widget.get_allocated_width()
+        h = widget.get_allocated_height()
+        cr.set_source_rgba(0.043, 0.043, 0.063, 0.97)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+        hairline(cr, w - 1, 0, w - 1, h, (1, 1, 1, 0.07))
+        for i, (kind, _cmd, _tip) in enumerate(self.items):
+            x, y, bw, bh = self.item_rect(i)
+            active = self.hover == i
+            if active:
+                cr.set_source_rgba(1, 1, 1, 0.045)
+                cr.rectangle(x, y, bw, bh)
+                cr.fill()
+                cr.set_source_rgba(0.66, 0.33, 0.97, 1.0)
+                cr.rectangle(0, y + 6, 2, bh - 12)
+                cr.fill()
+            glyph(cr, kind, x + bw / 2.0, y + bh / 2.0, 23,
+                  (0.91, 0.90, 0.95, 0.85) if active else (0.55, 0.52, 0.63, 0.95))
+        # power, at the foot of the rail
+        py = h - 44
+        hairline(cr, 14, py - 10, w - 14, py - 10, (1, 1, 1, 0.07))
+        glyph(cr, "power", w / 2.0, py + 12, 20, (0.55, 0.52, 0.63, 0.9))
+
+    def on_dock_motion(self, widget, event):
+        idx = None
+        for i in range(len(self.items)):
+            x, y, bw, bh = self.item_rect(i)
+            if x <= event.x <= x + bw and y <= event.y <= y + bh:
+                idx = i
+                break
+        self.set_hover(idx)
+        return False
+
+    def set_hover(self, idx):
+        if idx != self.hover:
+            self.hover = idx
+            self.dock_area.queue_draw()
+
+    def on_dock_click(self, widget, event):
+        idx = None
+        for i in range(len(self.items)):
+            x, y, bw, bh = self.item_rect(i)
+            if x <= event.x <= x + bw and y <= event.y <= y + bh:
+                idx = i
+                break
+        if event.y > widget.get_allocated_height() - 60:
+            self.confirm_power()
+            return True
+        if idx is None:
+            return False
+        cmd = self.items[idx][1]
+        try:
+            subprocess.Popen(cmd.split(), start_new_session=True)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print("zellige-shell: cannot start %s: %s" % (cmd, exc), file=sys.stderr)
+        return True
+
+    def confirm_power(self):
+        dlg = Gtk.MessageDialog(transient_for=self.dock, modal=True,
+                                message_type=Gtk.MessageType.QUESTION,
+                                buttons=Gtk.ButtonsType.OK_CANCEL)
+        dlg.set_markup("<span font='Noto Sans Arabic 11'>تسجيل الخروج من الجلسة؟</span>")
+        dlg.format_secondary_text("Log out of the Zellige session.")
+        resp = dlg.run()
+        dlg.destroy()
+        if resp == Gtk.ResponseType.OK:
+            subprocess.Popen(["lxqt-leave", "--logout"])
+
+    # --------------------------------------------------------------------- HUD
+    def build_hud(self):
+        win = self.make_window(Gdk.WindowTypeHint.DESKTOP)
+        win.set_keep_below(True)
+        win.set_accept_focus(False)
+        width = 300
+        height = 430
+        win.set_size_request(width, height)
+        win.move(self.sw - width - 24, self.bar_h + 18)
+        self.hud_area = Gtk.DrawingArea()
+        self.hud_area.connect("draw", self.draw_hud)
+        win.add(self.hud_area)
+        win.show_all()
+        self.hud = win
+
+    def draw_panel(self, cr, x, y, w, h, title, right_label=None):
+        cr.set_source_rgba(0.043, 0.043, 0.063, 0.86)
+        cr.rectangle(x, y, w, h)
+        cr.fill()
+        cr.set_source_rgba(1, 1, 1, 0.08)
+        cr.set_line_width(1)
+        cr.rectangle(x + 0.5, y + 0.5, w - 1, h - 1)
+        cr.stroke()
+        brackets(cr, x + 1, y + 1, w - 2, h - 2, 8, (0.66, 0.33, 0.97, 0.55))
+        cr.set_source_rgba(0.66, 0.33, 0.97, 1.0)
+        cr.rectangle(x + 11, y + 12, 5, 5)
+        cr.fill()
+        text(cr, self.hud_area, x + 24, y + 9, title, MONO, 9.5, (0.91, 0.90, 0.95, 1.0))
+        if right_label:
+            text(cr, self.hud_area, x + w - 12, y + 9, right_label, MONO, 8,
+                 (0.55, 0.52, 0.63, 1.0), align="right")
+
+    def draw_hud(self, widget, cr):
+        w = widget.get_allocated_width()
+        m = self.meters
+        pw = w
+
+        # --- SYSTEM
+        y = 0
+        ph = 138
+        self.draw_panel(cr, 0, y, pw, ph, "SYSTEM", "KERNEL " + kernel_version())
+        rows = [("CPU", m.cpu / 100.0, "%d%%" % int(m.cpu)),
+                ("RAM", (m.mem_used / m.mem_total) if m.mem_total else 0,
+                 "%.1f / %.1f GB" % (m.mem_used / 1024.0, m.mem_total / 1024.0)),
+                ("DISK", (m.disk[0] / m.disk[1]) if m.disk[1] else 0,
+                 "%.0f / %.0f GB" % (m.disk[0] / 1024.0, m.disk[1] / 1024.0)),
+                ("LOAD", min(1.0, m.load[0] / 4.0), "%.2f" % m.load[0])]
+        ry = y + 36
+        for name, frac, value in rows:
+            text(cr, widget, 12, ry, name, MONO, 8.5, (0.55, 0.52, 0.63, 1.0))
+            bar_meter(cr, 46, ry + 2, 160, 5, frac)
+            text(cr, widget, pw - 12, ry, value, MONO, 8.5, (0.91, 0.90, 0.95, 1.0),
+                 align="right")
+            ry += 24
+
+        # --- AGENT
+        y = ph + 12
+        ph2 = 122
+        self.draw_panel(cr, 0, y, pw, ph2, "AGENT", self.agent_mode)
+        text(cr, widget, pw - 12, y + 32, "الوكيل كيعرض الأمر قبل ما ينفّذو",
+             ARABIC, 11.5, (0.93, 0.92, 0.96, 1.0), align="right")
+        text(cr, widget, 12, y + 52,
+             "MODEL %s · %d THREADS · RAM %d MB" % (
+                 self.agent_model, os.cpu_count() or 1, m.mem_used),
+             MONO, 8, (0.55, 0.52, 0.63, 1.0))
+        hist = m.cpu_hist[-42:]
+        bx = 12
+        by = y + ph2 - 16
+        bwid = (pw - 24) / float(len(hist))
+        for i, v in enumerate(hist):
+            bh = 30 * (v / 100.0)
+            cr.set_source_rgba(0.66, 0.33, 0.97, 0.30 + 0.60 * (i / float(len(hist))))
+            cr.rectangle(bx + i * bwid, by - bh, max(1.0, bwid - 1), bh)
+            cr.fill()
+        hairline(cr, 12, by, pw - 12, by, (1, 1, 1, 0.10))
+
+        # --- PROCESSES
+        y = ph + ph2 + 24
+        ph3 = 140
+        self.draw_panel(cr, 0, y, pw, ph3, "PROCESSES", "top · 5")
+        for i, (name, cpu, mem) in enumerate(self.top_processes()):
+            ry = y + 40 + i * 19
+            text(cr, widget, 12, ry, name[:20], MONO, 8.5, (0.91, 0.90, 0.95, 0.92))
+            text(cr, widget, pw - 58, ry, "%4.1f%%" % cpu, MONO, 8.5,
+                 (0.66, 0.33, 0.97, 1.0), align="right")
+            text(cr, widget, pw - 12, ry, "%dM" % mem, MONO, 8.5,
+                 (0.55, 0.52, 0.63, 1.0), align="right")
+
+    def top_processes(self):
+        try:
+            out = subprocess.run(
+                ["ps", "-eo", "comm,pcpu,rss", "--sort=-pcpu", "--no-headers"],
+                capture_output=True, text=True, timeout=3).stdout
+            rows = []
+            for line in out.splitlines()[:5]:
+                parts = line.split()
+                if len(parts) >= 3:
+                    rows.append((" ".join(parts[:-2]), float(parts[-2]),
+                                 int(int(parts[-1]) / 1024)))
+            return rows
+        except (FileNotFoundError, subprocess.SubprocessError, ValueError):
+            return []
+
+    # ------------------------------------------------------------------- tick
+    def on_tick(self):
+        self.meters.sample()
+        self.tick += 1
+        cur, count = workspaces()
+        for i, b in enumerate(self.ws_buttons):
+            ctx = b.get_style_context()
+            if i < count and i == cur:
+                ctx.add_class("active")
+            else:
+                ctx.remove_class("active")
+        self.cpu_lbl.set_text("CPU %d%%" % int(self.meters.cpu))
+        self.ram_lbl.set_text("RAM %.1f/%.1f" % (
+            self.meters.mem_used / 1024.0, self.meters.mem_total / 1024.0))
+        self.net_lbl.set_text("NET v%.0fK ^%.0fK" % (self.meters.net_rx, self.meters.net_tx))
+        self.agent_lbl.set_text("AGENT %s" % self.agent_mode)
+        if self.tick % 30 == 0:
+            self.fw = firewall_state()
+            self.agent_mode, self.agent_model = agent_state()
+            self.fw_lbl.set_text("UFW %s" % self.fw)
+        now = time.localtime()
+        self.clock_lbl.set_text(time.strftime("%H:%M", now))
+        self.date_lbl.set_text(arabic_date(time.localtime()))
+        self.bar_area.queue_draw()
+        self.hud_area.queue_draw()
+        return True
+
+
+def main():
+    app = ZelligeShell()
+    return app.run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

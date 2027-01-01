@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=أندرويد
+Comment=تطبيقات أندرويد عبر Waydroid (من المتجر)
+Exec=/usr/local/bin/tahriyne-android
+Icon=phone
+Terminal=false
+Categories=System;

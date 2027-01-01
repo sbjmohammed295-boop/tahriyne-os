@@ -1,13 +1,10 @@
 #!/bin/sh
-# Tahriyne OS — give the finished image its own name.
-#
-# live-build runs binary hooks with binary/ as the working directory, and this
-# version writes the .iso one level up, in the project root. So look in both
-# places, rename whatever image is there, and never fail the build: the
-# publishing step globs for *.iso, which makes the name cosmetic.
+# Tahriyne OS Zellige — give the finished image its own name.
+# Cosmetic: the publishing step globs for *.iso, so a failed rename never
+# fails the build.
 set -u
 
-NAME="tahriyne-os-1.0-atlas-amd64.iso"
+NAME="tahriyne-os-zellige-1.0-amd64.iso"
 found=0
 
 for f in ./*.iso ../*.iso; do
@@ -28,5 +25,4 @@ for f in ./*.iso ../*.iso; do
 done
 
 [ "$found" = 1 ] || echo "W: no .iso to rename here; leaving names untouched" >&2
-
 exit 0

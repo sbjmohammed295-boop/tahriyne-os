@@ -1,87 +1,118 @@
-# Tahriyne OS Lite 1.0 « Atlas »
+# Tahriyne OS Zellige
 
-A second edition, alongside the full Tahriyne OS — not a replacement for it.
-Same Debian bookworm base, same theme, same store, a lighter desktop, and two
-architectures so old machines can run it.
+نسخة خفيفة من Tahriyne OS: Debian bookworm، LXQt تحت Openbox، سطح مكتب كحل
+بالبنفسجي ديالك، Wine باش تشغّل برامج ويندوز، أندرويد من المتجر، ووكيل AI
+داخل النظام كيعرض الأمر قبل ما ينفّذو.
 
-    LB_ARCH=amd64  ->  tahriyne-os-lite-1.0-atlas-amd64.iso   (2-8 GB machines)
-    LB_ARCH=i386   ->  tahriyne-os-lite-1.0-atlas-i386.iso    (old 32-bit machines)
+A light Debian live system with a dark zellige desktop, Windows programs
+through Wine, Android through Waydroid, and an AI agent that lives inside the
+system. Built with `live-build` from the configuration in this branch and
+published as one ISO.
 
-Each publishes to its own release:
+| | |
+| --- | --- |
+| Base | Debian 12 (bookworm), kernel 6.1 amd64, live, hybrid BIOS+UEFI |
+| Desktop | LXQt 1.2 + Openbox, with the Zellige bar, rail and HUD drawn by `tahriyne-zellige-shell` |
+| Look | near-black surfaces (#060608), one accent (#A855F7), zero corner radius, 1px hairlines, corner brackets, zellige wallpaper |
+| Language | Arabic (ar_MA.UTF-8) by default, French and English as fallbacks, RTL |
+| Windows | Wine 8.0 (`wine`, `wine64`), `.exe` opens with `tahriyne-exe` |
+| Android | Waydroid, installed from the store on click, not in the image |
+| Agent | `tahriyne-agent` (terminal) and `tahriyne-agent-ui` (window, Super+A) |
+| Size | one ISO, under 2 GB, never split |
 
-    tahriyne-os-lite-amd64-latest
-    tahriyne-os-lite-i386-latest
-
-The full edition keeps its own release (`tahriyne-os-latest`) and is not touched
-by this tree: separate directory, separate config, separate tags.
+Other editions live on their own branches and releases: the full XFCE edition
+(`main`, `tahriyne-os-latest`) and the two Lite images (`lite`,
+`tahriyne-os-lite-amd64-latest` and `tahriyne-os-lite-i386-latest`).
 
 ## What is in it
 
 | Layer | Contents |
 | --- | --- |
-| Base | Debian 12 bookworm, live, hybrid BIOS+UEFI, 686 kernel on i386 and amd64 kernel on amd64 |
-| Desktop | LXQt 1.2 with Openbox, LightDM greeter |
-| Theme | Tahriyne-Dark for GTK apps, the same palette for Qt through qt5ct, an Openbox decoration in the same colours, his wallpaper and logo |
-| Apps | Firefox ESR, PCManFM-Qt, QTerminal, FeatherPad, LXImage-Qt, qpdfview, mpv, Xarchiver |
-| Store | The same Tahriyne Store (GTK3), 13 free apps, one-button install from the repositories |
-| Hardware | NetworkManager + nm-tray, Blueman, PulseAudio + Pavucontrol, the same firmware set as the full edition |
+| Base | Debian 12 bookworm, live session, hybrid BIOS+UEFI boot, installer on the same image |
+| Desktop | LXQt (pcmanfm-qt, qterminal, lximage-qt, qpdfview, featherpad), Openbox as the window manager, LightDM with autologin for the live user |
+| Shell | `tahriyne-zellige-shell`: the top bar (workspaces, live CPU/RAM/NET, agent and firewall state, clock with the Arabic date), the 60 px rail on the left, and the SYSTEM / AGENT / PROCESSES HUD on the desktop. Everything it shows is read from the machine |
+| Theme | `Tahriyne-Zellige` for GTK3, an Openbox decoration in the same palette, a qt5ct colour scheme for Qt apps, the zellige wallpaper (2560×1440) |
+| Windows | Wine 8.0 and winetricks. `tahriyne-exe file.exe` runs or installs a Windows program; double-clicking a `.exe` does the same |
+| Android | The store entry installs Waydroid from repo.waydro.id (key pinned by fingerprint), enables `waydroid-container`, and downloads the Android image on first run |
+| Agent | `tahriyne-agent` in any terminal, `tahriyne-agent-ui` as a window with the console beside the panel, `Super+A` to open it |
+| Store | Tahriyne Store with 63 free programs, Arabic RTL, one button each: the usual apps plus أدوات (communication, VPN, development, security, forensics, encryption, Android) |
 | Security | ufw (deny in, allow out), unattended security upgrades, AppArmor, needrestart, apt-listchanges |
-| Not included | Waydroid (Android), the XFCE stack, `fonts-noto-extra` |
+| Hardware | NetworkManager, Blueman, PulseAudio + Pavucontrol, the same firmware set as the other editions |
 
-## Why LXQt, and what it costs
+## The agent
 
-XFCE is ~400-450 MB idle; LXQt with Openbox is roughly 300 MB, which matters on
-a 1-2 GB machine. The trade is visible and deliberate:
+The feature this edition exists for. It is a real program, not a mockup:
 
-- The window decoration is Openbox's, not XFWM4's: square corners, no traffic
-  lights. It carries his colours, not his window shapes.
-- Qt apps are styled through qt5ct with the Tahriyne palette; GTK apps (Firefox,
-  the store, file dialogs) get the real Tahriyne-Dark theme.
-- `fonts-noto-extra` is gone (326 MB). Latin, Arabic, Greek, Cyrillic and emoji
-  coverage stays; CJK and Indic scripts fall back to whatever the app brings.
+    tahriyne-agent                          # interactive, in any terminal
+    tahriyne-agent "شحال من مساحة باقية؟"     # one request
+    tahriyne-agent --self-test              # prove the approval gate, offline
+    tahriyne-agent --set-key sk-…           # use your own OpenAI-compatible key
 
-## Honest limits
+How it behaves, and why:
 
-1. **The browser is the bottleneck, not the system.** On 1 GB, Firefox with a
-   modern site is slow on any distribution. The desktop, the files, the PDF
-   reader, video playback and the store are fine.
-2. **i386 uses the non-PAE 686 kernel** so it boots on the widest range of old
-   CPUs. The cost is no NX bit on machines that only have PAE, which is weaker
-   against some exploits. `linux-image-686-pae` is one line away in the kernel
-   flavour if he would rather have the security.
-3. **No Android.** Waydroid is not in this edition; the full one has it.
-4. **Nothing here has been booted.** The tree is configured and its package
-   names are verified against both architectures, but no image has been built or
-   run yet.
-5. **32-bit support has an expiry date.** Debian bookworm is the last release
-   where i386 is a first-class architecture; the next edition will need a
-   different plan for 32-bit machines.
+1. **It never runs anything by itself.** The model answers with JSON — a short
+   answer in Darija, and at most one shell command with a reason. The agent
+   prints the command, the reason and a risk line, and waits. `نعم` runs it,
+   anything else does not.
+2. **The risk line is computed locally**, in `agent_core.py`, from the command
+   itself: `rm -rf`, `mkfs`, `dd of=/dev/…`, `curl | sh`, `chmod 777` and the
+   rest of that family come out `high` whatever the model claims. The model's
+   own risk word can only raise the level, never lower it.
+3. **Free by default.** With no key it uses a free, no-account endpoint
+   (`text.pollinations.ai`). That endpoint allows about 30 replies a day per
+   network, and it says so when the limit is hit. With a key — any
+   OpenAI-compatible provider — it uses yours instead: `--set-key`, or edit
+   `~/.config/tahriyne/agent.json` (`base_url`, `model`, `api_key`).
+4. **It speaks Darija** because the system prompt asks for Moroccan Darija, and
+   because the interface around it is Arabic.
 
-## Verified
+The window (`tahriyne-agent-ui`) is the same engine: request in Darija, the
+command in a bordered block, risk badges, the reason, a three-step plan, and
+شغل / وقف. The command reaches the shell only when you press شغل.
 
-| Check | Result |
-| --- | --- |
-| Package names | all 60 exist in bookworm `main` / `non-free-firmware` on **amd64 and i386** |
-| LXQt stack on i386 | lxqt-core, lxqt-session, lxqt-panel, lxqt-config, lxqt-runner, pcmanfm-qt, qterminal, openbox, qt5ct, lxqt-themes all present |
-| Browser on i386 | firefox-esr 140.12.0esr present for i386 |
-| Kernel | `linux-image-686` and `linux-image-686-pae` present for i386; `amd64` flavour for amd64 |
-| Firmware on i386 | firmware-iwlwifi, realtek, atheros, misc-nonfree all present |
-| Hooks and scripts | `sh -n` clean; `auto/config` builds the right `lb config` line for each arch |
-| CI | the publish logic driven with a stub `gh` for both architectures: separate tags, separate assets |
+## What it does not do
 
-## Build
+- **Heavy Windows programs will not run.** Wine runs small and medium Windows
+  software; Photoshop, modern Adobe apps and anything needing a recent .NET or
+  DirectX 12 stack will fail or crawl. Installers that demand kernel drivers
+  will not work at all.
+- **Heavy Android games will not run well.** Waydroid on 8 GB with an AMD
+  integrated GPU is usable for messaging and light apps, not for games.
+- **The agent needs the network.** Everything else on the system works offline.
+- **No Secure Boot signing.** Boots on UEFI with Secure Boot off, or on BIOS.
+- **Nothing here has been run on real hardware.** The image is built and booted
+  in QEMU in CI — see the release for the screenshot of that boot — but the
+  first boot on his machine is still the real test.
+
+## Build it yourself
+
+On Debian/Ubuntu, as root, with ~14 GB free disk, network, and live-build
+**20230502** (bookworm's):
 
     sudo apt install live-build debootstrap xorriso squashfs-tools isolinux \
         syslinux-common syslinux-efi syslinux grub-pc-bin grub-efi-amd64-bin \
         mtools dosfstools rsync cpio zstd
-    sudo LB_ARCH=amd64 ./build.sh
-    sudo LB_ARCH=i386  ./build.sh
+    sudo ./build.sh
 
-`lb --version` must report 20230502 (Debian bookworm's) — `auto/config` uses
-options older and newer generations do not all accept. The GitHub workflow
-installs that version itself, the same way the full edition's does.
+The CI does the same through `.ci/build-and-publish.sh`, then boots the result
+in QEMU, screenshots the desktop, and publishes the image with that screenshot
+next to it.
 
-On GitHub: `.github/workflows/build-lite.yml` builds both architectures in a
-matrix on a push to the `lite` branch or a manual run, and publishes each to its
-own rolling release. Zero cost on a private repo within the free monthly
-allowance.
+## Flash it
+
+8 GB USB stick or larger. **Everything on the stick is erased.**
+
+    sha256sum -c SHA256SUMS
+    sudo dd if=tahriyne-os-zellige.iso of=/dev/sdX bs=4M status=progress oflag=sync
+
+Or balenaEtcher / Rufus in DD mode. The live session logs in as `user` with no
+password and goes straight to the desktop. `Super+A` opens the agent,
+`Super+Return` a terminal, `Super+F` the files, `Super+S` the store.
+
+## Licences
+
+Debian packages keep their own licences (`/usr/share/doc/*/copyright`).
+Waydroid is GPL-3.0/Apache-2.0 from repo.waydro.id. Wine is LGPL-2.1+.
+The theme, the shell, the agent, the store and the wallpaper in this repository
+are original work made for this project. The Android system image Waydroid
+downloads is Google's, under its own terms, and is not part of this ISO.

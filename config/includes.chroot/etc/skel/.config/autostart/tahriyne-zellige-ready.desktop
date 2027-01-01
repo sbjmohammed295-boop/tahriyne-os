@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Tahriyne Zellige ready marker
+Comment=Writes one line to the console when the session is up (used by the boot test)
+Exec=/usr/local/bin/tahriyne-zellige-ready
+NoDisplay=true

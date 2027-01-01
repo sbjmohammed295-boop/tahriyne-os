@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Tahriyne-Zellige
+Comment=Near-black surfaces, one purple accent, no rounded corners
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Tahriyne-Zellige
+MetacityTheme=Tahriyne-Zellige
+IconTheme=Tahriyne
+CursorTheme=Adwaita

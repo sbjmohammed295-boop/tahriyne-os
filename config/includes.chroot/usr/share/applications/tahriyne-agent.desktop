@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=الوكيل (طرفية)
+Comment=الوكيل فالطرفية
+Exec=qterminal -e tahriyne-agent
+Icon=utilities-terminal
+Terminal=false
+Categories=System;Utility;

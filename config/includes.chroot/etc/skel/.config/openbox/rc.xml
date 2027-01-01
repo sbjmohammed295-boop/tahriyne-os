@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <theme>
+    <name>Tahriyne-Zellige</name>
+    <titleLayout>NLIMC</titleLayout>
+    <font place="ActiveWindow">
+      <name>Inter</name><size>9</size><weight>bold</weight>
+    </font>
+    <font place="InactiveWindow">
+      <name>Inter</name><size>9</size><weight>normal</weight>
+    </font>
+  </theme>
+  <desktops>
+    <number>4</number>
+    <names><name>main</name><name>web</name><name>tools</name><name>android</name></names>
+  </desktops>
+  <resize>
+    <drawContents>no</drawContents>
+  </resize>
+  <keyboard>
+    <keybind key="A-Return">
+      <action name="Execute"><command>qterminal</command></action>
+    </keybind>
+    <keybind key="A-a">
+      <action name="Execute"><command>tahriyne-agent-ui</command></action>
+    </keybind>
+    <keybind key="A-t">
+      <action name="Execute"><command>qterminal -e tahriyne-agent</command></action>
+    </keybind>
+    <keybind key="A-w">
+      <action name="Execute"><command>firefox-esr</command></action>
+    </keybind>
+    <keybind key="A-f">
+      <action name="Execute"><command>pcmanfm-qt</command></action>
+    </keybind>
+    <keybind key="A-s">
+      <action name="Execute"><command>tahriyne-store</command></action>
+    </keybind>
+    <keybind key="C-A-Left">
+      <action name="DesktopLeft"><dialog>no</dialog><wrap>yes</wrap></action>
+    </keybind>
+    <keybind key="C-A-Right">
+      <action name="DesktopRight"><dialog>no</dialog><wrap>yes</wrap></action>
+    </keybind>
+  </keyboard>
+  <applications>
+    <application class="tahriyne-agent-ui">
+      <position force="yes"><x>center</x><y>center</y></position>
+    </application>
+  </applications>
+</openbox_config>

@@ -1,0 +1,36 @@
+#!/bin/bash
+# Run a Windows program under Wine.
+#
+#   tahriyne-exe setup.exe            install a Windows program
+#   tahriyne-exe program.exe          run one
+#   tahriyne-exe                      open ~/.wine/drive_c in the file manager
+#
+# Double-clicking a .exe in the file manager lands here too (the MIME type is
+# associated with this script), so there is nothing to configure first.
+set -u
+
+if ! command -v wine >/dev/null 2>&1; then
+    echo "Wine is not installed in this image. Install it from the store (أدوات)." >&2
+    exit 127
+fi
+
+export WINEDEBUG="${WINEDEBUG:--all}"
+export WINEPREFIX="${WINEPREFIX:-$HOME/.wine}"
+
+if [ "$#" -eq 0 ]; then
+    exec pcmanfm-qt "$WINEPREFIX/drive_c"
+fi
+
+target="$1"
+if [ ! -e "$target" ]; then
+    echo "No such file: $target" >&2
+    exit 2
+fi
+
+# First run creates the prefix; it prints a few lines and takes a minute.
+if [ ! -d "$WINEPREFIX" ]; then
+    echo "Preparing the Wine prefix in $WINEPREFIX (first run only)…"
+    wineboot --init >/dev/null 2>&1 || true
+fi
+
+exec wine "$target" "$@"

@@ -1,0 +1,89 @@
+#!/bin/sh
+# Tahriyne OS Zellige — the pieces that make it this edition.
+#
+#  * lightdm logs the live user straight into the session: a live image that
+#    stops at a login prompt is a live image nobody sees the desktop of.
+#  * .exe files open with tahriyne-exe, so a Windows installer double-clicks.
+#  * lxqt-panel is disabled: the Zellige bar and rail replace it.
+#  * the agent's directories exist before first run.
+set -u
+
+MARKER=/usr/share/tahriyne/zellige-setup-incomplete
+mkdir -p /usr/share/tahriyne
+rm -f "$MARKER"
+fail() { printf '%s\n' "$*" >> "$MARKER"; echo "W: $*" >&2; }
+
+# --- autologin for the live session
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/60-zellige-autologin.conf <<'AUTO'
+[Seat:*]
+autologin-user=user
+autologin-user-timeout=0
+autologin-session=lxqt
+user-session=lxqt
+greeter-hide-users=false
+AUTO
+# lightdm refuses autologin for a user in the nopasswdlogin group only if the
+# group does not exist; the live user has no password at all.
+getent group nopasswdlogin >/dev/null 2>&1 && usermod -aG nopasswdlogin user 2>/dev/null || true
+
+# --- .exe opens with Wine
+if [ -f /usr/share/mime/packages/freedesktop.org.xml ]; then
+    update-mime-database /usr/share/mime >/dev/null 2>&1 || fail "update-mime-database"
+fi
+mkdir -p /usr/share/applications
+cat > /usr/share/applications/wine-exe.desktop <<'WINE'
+[Desktop Entry]
+Type=Application
+Name=Windows program
+Exec=/usr/local/bin/tahriyne-exe %f
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;
+NoDisplay=true
+WINE
+if command -v xdg-mime >/dev/null 2>&1; then
+    xdg-mime default wine-exe.desktop application/x-ms-dos-executable 2>/dev/null || true
+    xdg-mime default wine-exe.desktop application/x-msdownload 2>/dev/null || true
+fi
+
+# --- the panel is replaced by the Zellige shell
+if [ -f /etc/xdg/autostart/lxqt-panel.desktop ]; then
+    sed -i 's/^\(Exec=\)/\1env TAHRIYNE_NO_PANEL=1 /' /etc/xdg/autostart/lxqt-panel.desktop 2>/dev/null || true
+fi
+
+# --- agent state and config directories
+install -d -m 0755 /etc/skel/.local/state/tahriyne
+install -d -m 0755 /etc/skel/.config/tahriyne
+if [ ! -f /etc/skel/.config/tahriyne/agent.json ]; then
+    cat > /etc/skel/.config/tahriyne/agent.json <<'CFG'
+{
+  "base_url": "https://text.pollinations.ai/openai",
+  "model": "openai",
+  "api_key": "",
+  "timeout": 90,
+  "max_steps": 4
+}
+CFG
+fi
+
+# --- scripts must be executable even if the checkout lost the bit
+for f in /usr/local/bin/tahriyne-*; do
+    [ -f "$f" ] && chmod 0755 "$f" || true
+done
+chmod 0755 /usr/local/lib/tahriyne/agent_core.py 2>/dev/null || true
+
+# --- the wall the user meets first: say what this edition is
+cat > /usr/share/tahriyne/zellige-readme.txt <<'README'
+Tahriyne OS Zellige
+===================
+
+الوكيل:      tahriyne-agent   (فالطرفية)   ·  Super+A (بنافذة)
+ويندوز:      دوبل كليك على .exe، ولا tahriyne-exe setup.exe
+أندرويد:     المتجر ← أدوات ← أندرويد (Waydroid)، ولا tahriyne-android
+الجدار:      tahriyne-firewall
+المتجر:      tahriyne-store
+
+الماوس: كلشي فهاد النظام كيخدم بلا إنترنت. الوكيل بوحدو كيحتاج اتصال.
+README
+
+echo "I: zellige setup done"
+exit 0

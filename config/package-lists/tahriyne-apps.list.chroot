@@ -1,3 +1,11 @@
-# Tahriyne OS Lite — default apps
+# Tahriyne OS Zellige — default apps
 firefox-esr
 mpv
+
+# Windows programs. wine64 only: the 32-bit half needs an i386 multiarch tree,
+# roughly 400 MB more, and the programs he asked about are 64-bit installers.
+wine
+wine64
+libwine
+fonts-wine
+winetricks

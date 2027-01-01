@@ -1,0 +1,18 @@
+#!/bin/bash
+# The Android entry. Waydroid is installed from the store on click, not baked
+# into the image: it pulls about a gigabyte and needs binder_linux loaded.
+set -u
+if command -v waydroid >/dev/null 2>&1; then
+    if waydroid status 2>/dev/null | grep -q "Session:.*RUNNING"; then
+        exec waydroid show-full-ui
+    fi
+    exec qterminal -e bash -lc 'tahriyne-waydroid-setup; waydroid show-full-ui'
+fi
+exec qterminal -e bash -lc '
+echo "أندرويد مازال ما مثبّتش فهاد النظام."
+echo
+echo "دخل للمتجر ← أدوات ← أندرويد (Waydroid) وكليكي على تثبيت."
+echo "كيحمّل شي غيغا، وكيحتاج رام كافية: الألعاب الثقيلة ما غاديش تخدم مزيان."
+echo
+read -r -p "Enter باش تسد…" _
+'
