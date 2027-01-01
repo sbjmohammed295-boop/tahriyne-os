@@ -1,0 +1,32 @@
+#!/bin/sh
+# What the session actually looks like, printed to the serial port.
+#
+# The CI boot test logs in on the serial console and runs this, so a claim like
+# "the desktop is up" comes with the window manager's name, the process list
+# and whatever the session wrote to its error file, instead of a screenshot
+# alone. On a machine with no serial port it prints to stdout and stops.
+OUT=/dev/ttyS0
+[ -w "$OUT" ] || OUT=/dev/stdout
+
+{
+    echo "=== ZELLIGE SESSION REPORT ==="
+    date -u
+    echo "--- window manager ---"
+    wmctrl -m 2>&1 | head -6
+    echo "--- openbox process ---"
+    pgrep -a openbox 2>&1 || echo "no openbox process"
+    echo "--- session processes ---"
+    pgrep -a -f "lxqt-session|tahriyne-zellige-shell|tahriyne-agent-ui|pcmanfm-qt" 2>&1
+    echo "--- windows ---"
+    wmctrl -l 2>&1
+    echo "--- bar strut ---"
+    for w in $(wmctrl -l | awk '{print $1}'); do
+        xprop -id "$w" _NET_WM_STRUT_PARTIAL 2>/dev/null | grep -v "not found" && echo "  ^ window $w"
+    done
+    echo "--- agent ui log ---"
+    cat /tmp/tahriyne-agent-ui.log 2>/dev/null || echo "(no log)"
+    echo "--- session errors ---"
+    tail -25 "$HOME/.xsession-errors" 2>/dev/null || echo "(no .xsession-errors)"
+    echo "=== END SESSION REPORT ==="
+} >> "$OUT" 2>&1
+exit 0

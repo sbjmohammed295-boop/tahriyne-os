@@ -18,22 +18,22 @@
     <drawContents>no</drawContents>
   </resize>
   <keyboard>
-    <keybind key="A-Return">
+    <keybind key="W-Return">
       <action name="Execute"><command>qterminal</command></action>
     </keybind>
-    <keybind key="A-a">
+    <keybind key="W-a">
       <action name="Execute"><command>tahriyne-agent-ui</command></action>
     </keybind>
-    <keybind key="A-t">
+    <keybind key="W-t">
       <action name="Execute"><command>qterminal -e tahriyne-agent</command></action>
     </keybind>
-    <keybind key="A-w">
+    <keybind key="W-w">
       <action name="Execute"><command>firefox-esr</command></action>
     </keybind>
-    <keybind key="A-f">
+    <keybind key="W-f">
       <action name="Execute"><command>pcmanfm-qt</command></action>
     </keybind>
-    <keybind key="A-s">
+    <keybind key="W-s">
       <action name="Execute"><command>tahriyne-store</command></action>
     </keybind>
     <keybind key="C-A-Left">

@@ -178,6 +178,31 @@ if [ -f /tmp/zellige-1.ppm ]; then
         || cp /tmp/zellige-1.ppm boot/zellige-desktop.ppm
 fi
 
+# Type on the serial console: the live user has no password, so a login and
+# one command are enough to ask the guest what its session looks like.
+type_text() {
+    for ch in $(printf '%s' "$1" | fold -w1); do
+        case "$ch" in
+            " ") mon "sendkey spc" ;;
+            "-") mon "sendkey minus" ;;
+            ".") mon "sendkey dot" ;;
+            "/") mon "sendkey slash" ;;
+            *)   mon "sendkey $ch" ;;
+        esac
+        sleep 0.2
+    done
+}
+
+if [ "$BOOT_RESULT" = "ready" ]; then
+    echo "asking the guest for a session report over the serial console"
+    type_text "user"
+    mon "sendkey ret"
+    sleep 6
+    type_text "tahriyne-session-report"
+    mon "sendkey ret"
+    sleep 10
+fi
+
 if [ "$BOOT_RESULT" = "ready" ]; then
     # Open the agent window. Two routes, because the first run's keypress did
     # not put a window on screen: the keyboard shortcut the image binds
@@ -229,6 +254,31 @@ if [ -z "${GH_TOKEN:-}" ]; then
     exit 1
 fi
 
+# Type on the serial console: the live user has no password, so a login and
+# one command are enough to ask the guest what its session looks like.
+type_text() {
+    for ch in $(printf '%s' "$1" | fold -w1); do
+        case "$ch" in
+            " ") mon "sendkey spc" ;;
+            "-") mon "sendkey minus" ;;
+            ".") mon "sendkey dot" ;;
+            "/") mon "sendkey slash" ;;
+            *)   mon "sendkey $ch" ;;
+        esac
+        sleep 0.2
+    done
+}
+
+if [ "$BOOT_RESULT" = "ready" ]; then
+    echo "asking the guest for a session report over the serial console"
+    type_text "user"
+    mon "sendkey ret"
+    sleep 6
+    type_text "tahriyne-session-report"
+    mon "sendkey ret"
+    sleep 10
+fi
+
 if [ "$BOOT_RESULT" = "ready" ]; then
     TAG="$TAG_OK"
     TITLE="Tahriyne OS Zellige — dernière compilation ($(date -u '+%Y-%m-%d %H:%M UTC'))"
@@ -245,6 +295,31 @@ for f in boot/frame-*.ppm; do
     [ -f "$f" ] && convert "$f" "${f%.ppm}.png" 2>/dev/null && ASSETS+=("${f%.ppm}.png")
 done
 [ -f boot/serial-tail.txt ] && ASSETS+=(boot/serial-tail.txt)
+
+# Type on the serial console: the live user has no password, so a login and
+# one command are enough to ask the guest what its session looks like.
+type_text() {
+    for ch in $(printf '%s' "$1" | fold -w1); do
+        case "$ch" in
+            " ") mon "sendkey spc" ;;
+            "-") mon "sendkey minus" ;;
+            ".") mon "sendkey dot" ;;
+            "/") mon "sendkey slash" ;;
+            *)   mon "sendkey $ch" ;;
+        esac
+        sleep 0.2
+    done
+}
+
+if [ "$BOOT_RESULT" = "ready" ]; then
+    echo "asking the guest for a session report over the serial console"
+    type_text "user"
+    mon "sendkey ret"
+    sleep 6
+    type_text "tahriyne-session-report"
+    mon "sendkey ret"
+    sleep 10
+fi
 
 if [ "$BOOT_RESULT" = "ready" ]; then
     BOOT_LINE="The image was booted in QEMU in CI and the desktop came up: see

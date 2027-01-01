@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 import gi
 
@@ -485,5 +486,16 @@ def main():
     return 0
 
 
+def _log_crash(exc_type, exc_value, exc_tb):
+    """A window that dies on a machine nobody is watching must still say why."""
+    import traceback
+    with open("/tmp/tahriyne-agent-ui.log", "a", encoding="utf-8") as fh:
+        fh.write("--- %s ---\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+        traceback.print_exception(exc_type, exc_value, exc_tb, file=fh)
+    traceback.print_exception(exc_type, exc_value, exc_tb)
+
+
 if __name__ == "__main__":
+    import time
+    sys.excepthook = _log_crash
     sys.exit(main())
