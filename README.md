@@ -84,6 +84,33 @@ command in a bordered block, risk badges, the reason, a three-step plan, and
   in QEMU in CI — see the release for the screenshot of that boot — but the
   first boot on his machine is still the real test.
 
+## Verified in CI
+
+The image is not only built by CI, it is started by CI. On 2027-01-01, run
+`53166816917` on commit `1c668c2`:
+
+| Check | Result |
+| --- | --- |
+| ISO | `tahriyne-os-zellige.iso`, 1,886,568,448 bytes (1.76 GiB), one file, under the 2 GB cap |
+| SHA-256 | `f3d56ffe3a7fbdc2a1217923453e990189a2ab04cc05c84e34856c5ae4e6b4b3` |
+| Boot | the image started in QEMU (2 vCPU, 2 GB, software CPU), Debian live came up, LightDM logged the live user in, and the LXQt session started |
+| Window manager | `openbox` running, reported by the image itself in the session report |
+| Desktop | `zellige-desktop.png` — bar, rail, HUD, wallpaper, Arabic date |
+| Agent window | `zellige-agent.png` — the agent window open on that desktop, a real shell prompt beside the panel |
+| Store | the 63-entry catalogue renders, Arabic RTL, the new Android / forensics / encryption categories present |
+
+How the boot test works: `.ci/build-and-publish.sh` starts the finished ISO in
+QEMU with a serial console, waits for the desktop (a marker line on the serial
+port, or the bar's accent colour seen in a framebuffer dump), screenshots it,
+and uploads the screenshots and the serial log next to the image. When a serial
+console is attached the image also opens the agent window once and prints a
+session report — window manager, processes, window list, strut, the agent's own
+log — so the claim "the desktop is up" comes with evidence from the machine.
+
+What the boot test does **not** cover: Wine running a real installer, Waydroid
+(a 1 GB image download and kernel modules), the agent's live model call, and
+any real hardware. Those are the next four tests, and the first one is his.
+
 ## Build it yourself
 
 On Debian/Ubuntu, as root, with ~14 GB free disk, network, and live-build
