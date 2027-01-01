@@ -185,7 +185,8 @@ if [ "$BOOT_RESULT" = "ready" ]; then
     # Under QEMU's software CPU the window takes tens of seconds to draw.
     mon "sendkey meta_l-a"
     sleep 20
-    mon "mouse_move 30 182"
+    # usb-tablet takes absolute coordinates in a 0..32767 range, not pixels
+    mon "mouse_move $((30 * 32767 / 1280)) $((182 * 32767 / 800))"
     sleep 1
     mon "mouse_button 1"
     sleep 1

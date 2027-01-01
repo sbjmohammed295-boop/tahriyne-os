@@ -45,6 +45,14 @@ if command -v xdg-mime >/dev/null 2>&1; then
     xdg-mime default wine-exe.desktop application/x-msdownload 2>/dev/null || true
 fi
 
+# --- the window manager: LXQt takes it from session.conf. Keep a copy in the
+# live user's home as well, in case the skel copy is ever lost.
+install -d -m 0755 /etc/skel/.config/lxqt
+cat > /etc/skel/.config/lxqt/session.conf <<'SESSION'
+[General]
+window_manager=openbox
+SESSION
+
 # --- the panel is replaced by the Zellige shell
 if [ -f /etc/xdg/autostart/lxqt-panel.desktop ]; then
     sed -i 's/^\(Exec=\)/\1env TAHRIYNE_NO_PANEL=1 /' /etc/xdg/autostart/lxqt-panel.desktop 2>/dev/null || true

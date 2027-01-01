@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Openbox
+Comment=Window manager; starts itself only if the session did not
+Exec=openbox
+OnlyShowIn=LXQt;
+NoDisplay=true
+X-LXQt-Need-Tray=false
