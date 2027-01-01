@@ -204,9 +204,12 @@ def workspaces():
         for line in out.splitlines():
             if not line.strip():
                 continue
-            idx = int(line.split()[0])
+            fields = line.split()
+            idx = int(fields[0])
             count += 1
-            if "*" in line.split()[1:2] or line.split()[1] == "-":
+            # wmctrl marks the current desktop with "*" and the others with "-";
+            # treating "-" as current made the bar highlight the last workspace
+            if len(fields) > 1 and fields[1] == "*":
                 cur = idx
         return cur, max(count, 1)
     except (FileNotFoundError, subprocess.SubprocessError, ValueError, IndexError):
@@ -579,8 +582,8 @@ class ZelligeShell(Gtk.Application):
         hist = self.meters.cpu_hist
         bw = w / float(len(hist))
         for i, v in enumerate(hist):
-            bh = (h - 3) * (v / 100.0)
-            cr.set_source_rgba(0.66, 0.33, 0.97, 0.10 + 0.25 * (i / len(hist)))
+            bh = 7.0 * (v / 100.0)          # a band along the edge, not a bar chart
+            cr.set_source_rgba(0.66, 0.33, 0.97, 0.12 + 0.30 * (i / len(hist)))
             cr.rectangle(i * bw, h - 2 - bh, max(1.0, bw - 0.6), bh)
             cr.fill()
 
@@ -786,11 +789,16 @@ class ZelligeShell(Gtk.Application):
                 ["ps", "-eo", "comm,pcpu,rss", "--sort=-pcpu", "--no-headers"],
                 capture_output=True, text=True, timeout=3).stdout
             rows = []
-            for line in out.splitlines()[:5]:
+            for line in out.splitlines():
                 parts = line.split()
-                if len(parts) >= 3:
-                    rows.append((" ".join(parts[:-2]), float(parts[-2]),
-                                 int(int(parts[-1]) / 1024)))
+                if len(parts) < 3:
+                    continue
+                name = " ".join(parts[:-2])
+                if name in ("ps", "grep", "top"):
+                    continue        # they measure themselves, not the machine
+                rows.append((name, float(parts[-2]), int(int(parts[-1]) / 1024)))
+                if len(rows) == 5:
+                    break
             return rows
         except (FileNotFoundError, subprocess.SubprocessError, ValueError):
             return []

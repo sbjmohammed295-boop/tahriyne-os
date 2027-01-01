@@ -122,6 +122,7 @@ qemu-system-x86_64 \
     -serial file:/tmp/serial.log \
     -monitor unix:/tmp/qmon.sock,server,nowait \
     -netdev user,id=n0 -device e1000,netdev=n0 \
+    -usb -device usb-tablet \
     >/tmp/qemu.out 2>&1 &
 QEMU_PID=$!
 echo "qemu pid $QEMU_PID"
@@ -178,9 +179,18 @@ if [ -f /tmp/zellige-1.ppm ]; then
 fi
 
 if [ "$BOOT_RESULT" = "ready" ]; then
-    # open the agent window with the keyboard shortcut the image binds (Super+A)
+    # Open the agent window. Two routes, because the first run's keypress did
+    # not put a window on screen: the keyboard shortcut the image binds
+    # (Super+A), then a click on the dock's agent glyph at a fixed position.
+    # Under QEMU's software CPU the window takes tens of seconds to draw.
     mon "sendkey meta_l-a"
-    sleep 12
+    sleep 20
+    mon "mouse_move 30 182"
+    sleep 1
+    mon "mouse_button 1"
+    sleep 1
+    mon "mouse_button 0"
+    sleep 35
     mon "screendump /tmp/zellige-2.ppm"
     sleep 2
     if [ -f /tmp/zellige-2.ppm ]; then
